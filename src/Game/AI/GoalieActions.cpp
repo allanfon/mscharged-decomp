@@ -68,6 +68,8 @@
 #include "Game/SharedStaticStorage.h"
 #include "Game/Audio/RegistryPools.h"
 
+extern "C" void CleanupMegaStrike(Goalie* pGoalie);
+
 static const nlVector3 v3Zero = { 0.0f, 0.0f, 0.0f };
 static int gOffplayDejected[5] = { 0x99, 0x9A, 0x9B, 0x9C, 0x9D };
 
@@ -78,6 +80,7 @@ float gfMegaDifficultyGoalChance = 48.0f;
 float gfMegaFirstReadyTimeout = 9.0f;
 float gfMegaReadyTimeout = 3.0f;
 float gfMegaInitialGoalieOpacity = 1.0f;
+static Goalie* sSonicMegaStrikeHiddenGoalie = 0;
 float gfMegaPointerScale = 1.4f;
 float gfMegaTargetTopMargin = 77.5f;
 float gfMegaTargetBottomMargin = 182.5f;
@@ -1398,10 +1401,13 @@ void Goalie::ClearSavedMegaStrikeBall(MegaBallIndicator* pState)
     {
         LiveBallTrail* pBallTrail
             = GetBallTrail(pState->mIndex);
-        EmissionController* pController
-            = EmitGeneric(this, "mega_ball_explode", 0);
-        pController->SetPosition(pBallTrail->position);
-        pController->SetVelocity(v3Zero);
+        if (!IsSonicPowerStrike(g_pGame->mpMegaStrikeShooter))
+        {
+            EmissionController* pController
+                = EmitGeneric(this, "mega_ball_explode", 0);
+            pController->SetPosition(pBallTrail->position);
+            pController->SetVelocity(v3Zero);
+        }
 
         nlVector3 v3Velocity = v3Zero;
         pBallTrail->position = v3Zero;
@@ -1519,6 +1525,11 @@ inline void Goalie::HideMegaStrikeBall()
 
 void Goalie::ActionMegaStrike(float deltaTime)
 {
+    if (mnSubstate == 9 && sSonicMegaStrikeHiddenGoalie == this)
+    {
+        m_fOpacity = 1.0f;
+        sSonicMegaStrikeHiddenGoalie = 0;
+    }
     if (mnSubstate == 10)
     {
         if (!g_pGame->mbCaptainShotToScoreOn)
@@ -1658,9 +1669,12 @@ void Goalie::ActionMegaStrike(float deltaTime)
                             float distance = 0.5f + nlSqrt(CalculateDistanceSquared(mv3NavTarget, cameraPosition), true);
                             nlVector3 position;
                             StadiumScreenToWorldPosition(position, screenX, screenY, distance);
-                            EmissionController* effect = EmitGeneric(this, "mega_ball_explode", 0);
-                            effect->SetPosition(position);
-                            effect->SetVelocity(v3Zero);
+                            if (!IsSonicPowerStrike(g_pGame->mpMegaStrikeShooter))
+                            {
+                                EmissionController* effect = EmitGeneric(this, "mega_ball_explode", 0);
+                                effect->SetPosition(position);
+                                effect->SetVelocity(v3Zero);
+                            }
                             PlaySound(0, 0x848EBDEB, 0, 0);
                             PlaySound(0, 0xE335EFF5, 0, 0);
                         }
@@ -1936,10 +1950,23 @@ void Goalie::ActionMegaStrike(float deltaTime)
         if (mfWaitTime <= 0.0f)
         {
             UnFreezeEveryoneButCaptain(0);
+            bool bSonicPowerStrike = IsSonicPowerStrike(g_pGame->mpMegaStrikeShooter);
+            if (bSonicPowerStrike)
+            {
+                PrepareSonicMegaStrikeResult(g_pGame);
+                mnSubstate = 0;
+                // Restore the goalkeeper to its normal ball-owning action before
+                // the common MegaStrike cleanup restores presentation and clock.
+                g_pGame->CleanupMegaStrikeGameplay();
+                CleanupMegaStrike(this);
+                muMegaAnimState = 0;
+                return;
+            }
             MegaStrikeEndData data;
             data.defendingSide = m_pTeam->m_nSide;
-            data.goals = g_pGame->m_uMegastrikeGoals;
+            data.goals = bSonicPowerStrike ? 0 : g_pGame->m_uMegastrikeGoals;
             data.attempts = g_pGame->m_uMegastrikeNumShots;
+            data.unknown_08 = bSonicPowerStrike ? 0 : g_pGame->m_uMegastrikeResults;
             data.pPlayer = m_pTeam->GetOtherTeam()->GetGoalie()->m_pTeam->GetCaptain();
             data.goalValue = -1;
             GetPresentation()->HandleMegaStrikeResult(&data);
@@ -6720,6 +6747,7 @@ void Goalie::InitMegaStrikeUserControl()
 
 void Goalie::InitActionMegaStrike(float numBalls, float accuracy)
 {
+    bool bSonicVisual = IsSonicPowerStrike(g_pGame->mpMegaStrikeShooter);
     g_pGame->ResetPowerups(false);
     gNPCManager->ResetNPCs();
     SetGoalieAction(GOALIEACTION_MEGA_STRIKE, 0);
@@ -6754,8 +6782,11 @@ void Goalie::InitActionMegaStrike(float numBalls, float accuracy)
     }
 
     CleanupStun();
-    ChooseSwatAnim(1);
-    m_pTeam->GetOtherTeam()->GetGoalie()->InitActionMegaStrikeWait();
+    if (!bSonicVisual)
+    {
+        ChooseSwatAnim(1);
+        m_pTeam->GetOtherTeam()->GetGoalie()->InitActionMegaStrikeWait();
+    }
 
     g_pGame->SetMegaStrikeGameplay(true, m_pTeam->m_nSide, nlMax((int)numBalls, 2));
     g_pGame->m_uMegastrikeResults = 0;
@@ -6765,10 +6796,26 @@ void Goalie::InitActionMegaStrike(float numBalls, float accuracy)
     {
         SimulateMegaStrikeResults(mfMegaAccuracy);
         UnFreezeEveryoneButCaptain(0);
+        if (bSonicVisual)
+        {
+            // ouriço's crystal minigame is the end of the defensive sequence.
+            // Do not enter the stock MegastrikeEnd NIS: it is a goal replay
+            // and can leave this non-scoring special waiting for callbacks.
+            PrepareSonicMegaStrikeResult(g_pGame);
+            mnSubstate = 0;
+            // Restore the goalkeeper to its normal ball-owning action before
+            // the common MegaStrike cleanup restores presentation and clock.
+            g_pGame->CleanupMegaStrikeGameplay();
+            CleanupMegaStrike(this);
+            muMegaAnimState = 0;
+            return;
+        }
         MegaStrikeEndData data;
         data.defendingSide = m_pTeam->m_nSide;
-        data.goals = g_pGame->m_uMegastrikeGoals;
+        data.goals = bSonicVisual ? 0 : g_pGame->m_uMegastrikeGoals;
+        // Keep the native attempt count so MegastrikeEnd presentation reaches cleanup.
         data.attempts = g_pGame->m_uMegastrikeNumShots;
+        data.unknown_08 = bSonicVisual ? 0 : g_pGame->m_uMegastrikeResults;
         data.pPlayer = m_pTeam->GetOtherTeam()->GetGoalie()->m_pTeam->GetCaptain();
         data.goalValue = -1;
         GetPresentation()->HandleMegaStrikeResult(&data);
@@ -6864,6 +6911,13 @@ void Goalie::InitActionMegaStrike(float numBalls, float accuracy)
     mnSubstate = 0;
     g_pGame->m_pGameClock->Stop();
     m_fOpacity = gfMegaInitialGoalieOpacity;
+    if (bSonicVisual)
+    {
+        // Keep the native pointer/catch challenge, but render a crystal barrier
+        // in the indicator layer instead of the goalkeeper.
+        m_fOpacity = 0.0f;
+        sSonicMegaStrikeHiddenGoalie = this;
+    }
     InitMegaStrikeTargets();
     SetMegaBallTimerCount(g_pGame->m_uMegastrikeNumShots);
     gMegaBallTimerVisible = false;
@@ -6873,6 +6927,12 @@ void Goalie::InitActionMegaStrike(float numBalls, float accuracy)
 
 void Goalie::InitActionMove(bool bParam)
 {
+    if (sSonicMegaStrikeHiddenGoalie == this)
+    {
+        m_fOpacity = 1.0f;
+        sSonicMegaStrikeHiddenGoalie = 0;
+    }
+
     if (m_pBall != 0)
     {
         InitActionMoveWB();
@@ -6924,6 +6984,12 @@ void Goalie::InitActionMove(bool bParam)
 
 void Goalie::InitActionMoveWB()
 {
+    if (sSonicMegaStrikeHiddenGoalie == this)
+    {
+        m_fOpacity = 1.0f;
+        sSonicMegaStrikeHiddenGoalie = 0;
+    }
+
     if (m_pBall == 0)
     {
         PickupBall(g_pBall);

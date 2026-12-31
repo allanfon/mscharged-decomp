@@ -54,4 +54,11 @@ void UpdatePlayButtonText();
 void UpdateCupTitleText(TLComponentInstance* component, unsigned short* buffer, unsigned long capacity);
 void ResetCupFlow();
 
+// MOD: trocar sidekicks no meio da copa
+extern bool gChangingCupSidekicks;
+bool CanChangeCupSidekicks();
+void ShowChangeCupSidekicks();
+void FinishChangeCupSidekicks();
+void CancelChangeCupSidekicks();
+
 #endif // GAME_SH_CUP_SCENE_HELPERS_H

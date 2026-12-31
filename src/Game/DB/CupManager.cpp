@@ -1090,6 +1090,58 @@ void CupManager::RestartCupSeries()
     DetermineNextMatchups(19);
 }
 
+// MOD: troca os sidekicks do usuario na copa atual e nas seguintes, sem alterar
+// capitao, tabela, resultados ou numero de jogos.
+void CupManager::ChangeUserSidekicks(CupSidekicks sidekicks)
+{
+    int originalMode = mCurrentMode;
+    for (int mode = originalMode; mode < 3; mode++)
+    {
+        SetMode(mode);
+        SetUserSelectedCupSidekicks(sidekicks);
+        int userTeam = mCurrentCup->mUserSelectedTeam;
+        int count = mCurrentCup->GetNumTeams();
+        for (int i = 0; i < count; i++)
+        {
+            TeamStats* stats = mCurrentCup->GetTeamStats(i);
+            if (stats->mTeamIndex == userTeam)
+            {
+                stats->SetSidekicks(sidekicks);
+                break;
+            }
+        }
+    }
+    SetMode(originalMode);
+}
+
+// MOD: apos ser eliminado no mata-mata ou perder a final, reinicia apenas o mata-mata
+// da copa atual.
+// A liga (classificacao e resultados) permanece intacta; as chaves sao remontadas
+// a partir da classificacao, que nao e alterada pelos jogos do mata-mata.
+void CupManager::RestartKnockoutPhase()
+{
+    int numRounds = mCurrentCup->GetNumPlayoffRounds();
+    for (int round = 0; round < numRounds; round++)
+    {
+        int numGames = GetNumGamesPerRound(CUP_ROUND_KNOCKOUT, round);
+        for (int game = 0; game < numGames; game++)
+        {
+            mCurrentCup->GetGameInfo(CUP_ROUND_KNOCKOUT, round, game)->Reset(true);
+        }
+    }
+    // Limpa tambem a final contra o boss (melhor de 3), caso a derrota tenha ocorrido nela.
+    for (int game = 0; game < 3; game++)
+    {
+        mCurrentCup->GetGameInfo(CUP_ROUND_FINALS, game, 0)->Reset(true);
+    }
+    mState = CUP_STATE_ACTIVE;
+    mCurrentCup->mRoundType = CUP_ROUND_KNOCKOUT;
+    mCurrentCup->mRoundNumber = 0;
+    mCurrentCup->mGameNumber = 0;
+    SetupPlayoffSchedule();
+    DetermineNextMatchups(19);
+}
+
 int CupManager::GetNumPlayoffTeams() const
 {
     u16 rounds = mCurrentCup->GetNumPlayoffRounds();

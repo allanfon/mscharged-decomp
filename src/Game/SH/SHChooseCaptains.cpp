@@ -14,6 +14,11 @@
 #include "Game/FE/fePopupMenu.h"
 #include "Game/FE/feMusic.h"
 #include "Game/FE/fePointer.inl"
+#include "NL/gl/gl.h"
+#include "NL/gl/glMemory.h"
+#include "NL/gl/glState.h"
+#include "NL/nlDLRing.h"
+#include "NL/MemAlloc.h"
 #include "Game/FE/fePresentation.h"
 #include "Game/FE/fePresentation.inl"
 #include "Game/FE/tlComponentInstance.h"
@@ -34,7 +39,7 @@
 #include "NL/nlBind.h"
 #include "NL/nlFunction.inl"
 
-static int sCaptainButtonSelectionOrder[12] = { 0, 5, 3, 6, 4, 7, 1, 8, 2, 9, 10, 11 };
+static int sCaptainButtonSelectionOrder[13] = { 0, 5, 3, 6, 4, 7, 1, 8, 2, 9, 10, 11, TEAM_SONIC };
 
 /**
  * Offset/Address/Size: 0x0 | 0x80222098 | size: 0x468
@@ -51,6 +56,8 @@ ChooseCaptainsSceneV2::ChooseCaptainsSceneV2(SceneType sceneType, ScreenMovement
     , mDoneButtonInstance(0)
     , mDraftExitDone(false)
     , mScenePhase(PHASE_ENTERING)
+    , mSonicParent(0)
+    , mSonicImage(0)
 {
     mSidePads[0] = -1;
     mSidePads[1] = -1;
@@ -116,7 +123,7 @@ ChooseCaptainsSceneV2::ChooseCaptainsSceneV2(SceneType sceneType, ScreenMovement
         }
     }
 
-    for (int i = 0; i < 12; ++i)
+    for (int i = 0; i < 13; ++i)
     {
         mCaptainButtons[i].mContext = (void*)i;
         mCaptainButtons[i].mSpeakerEnabled = false;
@@ -137,6 +144,11 @@ ChooseCaptainsSceneV2::ChooseCaptainsSceneV2(SceneType sceneType, ScreenMovement
  */
 ChooseCaptainsSceneV2::~ChooseCaptainsSceneV2()
 {
+    if (mSonicImage != 0 && mSonicParent != 0)
+    {
+        nlDLRingRemove(&mSonicParent->pChildren, static_cast<TLInstance*>(mSonicImage));
+        delete mSonicImage;
+    }
     TLInstance* timer = GetNavigationScene()->GetTimer();
     timer->m_bVisible = false;
 }
@@ -235,6 +247,30 @@ void ChooseCaptainsSceneV2::SceneCreated()
 
     LoadCaptainTextures();
     RefreshCaptainImages();
+    // Add a separate 2D portrait to the captains group.
+    if (glGetCurrentResourcePool() != 0 &&
+        glLoadTextureBundle("art/fe/sonic_portraits.rlt", glGetCurrentResourcePool()))
+    {
+        mSonicTextures[0].SetTextureHandle(glGetTexture("sonic_ui/portrait"));
+        mSonicTextures[1].SetTextureHandle(glGetTexture("sonic_ui/portrait_hover"));
+        mSonicTextures[0].m_bValid = true;
+        mSonicTextures[1].m_bValid = true;
+        if (captains->pChildren != 0 && mCaptainImages[11] != 0)
+        {
+            mSonicParent = captains;
+            mSonicImage = new (8, false) TLImageInstance(*mCaptainImages[11]);
+            feVector3 last = mCaptainInstances[11]->GetAssetPosition();
+            feVector3 previous = mCaptainInstances[10]->GetAssetPosition();
+            feVector3 local = mCaptainImages[11]->GetPosition();
+            mSonicImage->SetAssetPosition(last.f.x + (last.f.x - previous.f.x) + local.f.x,
+                last.f.y + local.f.y, last.f.z + local.f.z);
+            mSonicImage->m_fStartTime = 0.0f;
+            mSonicImage->m_fDuration = 1000000.0f;
+            mSonicImage->SetVisible(true);
+            mSonicImage->SetTextureResource(&mSonicTextures[0]);
+            nlDLRingAddEnd(&mSonicParent->pChildren, static_cast<TLInstance*>(mSonicImage));
+        }
+    }
     for (int i = 0; i < 4; ++i)
         GetPointerInstance(i)->SetActiveSlide("waiting", true, false);
 
@@ -450,7 +486,7 @@ void ChooseCaptainsSceneV2::Update(float dt)
         event.mIndex = i;
         event.mPosition = GetPointerPosition(i, &valid);
         event.mPressed = g_pFEInput->JustPressed((eFEINPUT_PAD)i, 0x1E, true, 0);
-        for (int button = 0; button < 12; ++button)
+        for (int button = 0; button < (mSonicImage != 0 ? 13 : 12); ++button)
             mCaptainButtons[button].HandlePointerEvent(&event);
         for (int side = 0; side < 2; ++side)
             mSelectButtons[side].HandlePointerEvent(&event);
@@ -645,7 +681,8 @@ void ChooseCaptainsSceneV2::OnCaptainPointerEnter(int index, void* context)
 
     if (!mCaptainButtons[which].HasOtherPointerState(POINTER_BUTTON_HOVER, index))
     {
-        mCaptainInstances[which]->SetActiveSlide("over", true, false);
+        if (which < 12)
+            mCaptainInstances[which]->SetActiveSlide("over", true, false);
     }
 
     mCaptainButtons[which].SetPointerState(POINTER_BUTTON_HOVER, index);
@@ -682,7 +719,8 @@ void ChooseCaptainsSceneV2::OnCaptainPointerLeave(int index, void* context)
 
     if (!mCaptainButtons[which].HasOtherPointerState(POINTER_BUTTON_HOVER, index))
     {
-        mCaptainInstances[which]->SetActiveSlide("off", true, false);
+        if (which < 12)
+            mCaptainInstances[which]->SetActiveSlide("off", true, false);
     }
 
     mCaptainButtons[which].SetPointerState(POINTER_BUTTON_NORMAL, index);
@@ -1013,6 +1051,16 @@ void ChooseCaptainsSceneV2::InitializeCaptainButtons()
         mCaptainButtons[i].SetPointerInsideCallback(inside);
         mCaptainButtons[i].SetPointerPressCallback(press);
     }
+    if (mSonicImage != 0)
+    {
+        float x = position.f.x + captainPosition.f.x;
+        float y = position.f.y + captainPosition.f.y;
+        mCaptainButtons[12].SetInstanceBounds(mSonicImage, false, x, y, scale.f.x, scale.f.y);
+        mCaptainButtons[12].SetPointerEnterCallback(enter);
+        mCaptainButtons[12].SetPointerLeaveCallback(leave);
+        mCaptainButtons[12].SetPointerInsideCallback(inside);
+        mCaptainButtons[12].SetPointerPressCallback(press);
+    }
 }
 
 void ChooseCaptainsSceneV2::InitializePointerButtons()
@@ -1088,7 +1136,7 @@ void ChooseCaptainsSceneV2::UpdatePointerCursors()
             }
             if (!overButton)
             {
-                for (int j = 0; j < 12; ++j)
+                for (int j = 0; j < (mSonicImage != 0 ? 13 : 12); ++j)
                 {
                     if (mCaptainButtons[j].GetPointerState(i) == POINTER_BUTTON_HOVER)
                     {
@@ -1124,6 +1172,13 @@ void ChooseCaptainsSceneV2::UpdatePointerCursors()
 
 void ChooseCaptainsSceneV2::RefreshCaptainImages()
 {
+    if (mSonicImage != 0)
+    {
+        bool selected = (mConfirmed[0] && mSelectedCaptains[0] == 12)
+            || (mConfirmed[1] && mSelectedCaptains[1] == 12)
+            || mCaptainButtons[12].HasOtherPointerState(POINTER_BUTTON_HOVER, -1);
+        mSonicImage->SetTextureResource(&mSonicTextures[selected ? 1 : 0]);
+    }
     for (int i = 0; i < 12; ++i)
     {
         int captain = sCaptainButtonSelectionOrder[i];

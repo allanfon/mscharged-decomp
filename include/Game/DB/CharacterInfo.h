@@ -61,6 +61,7 @@ struct CharacterInfo
 };
 
 const CharacterInfo& GetCharacterInfo(int index);
+const char* GetUICaptainName(const CharacterInfo& info);
 int GetCharacterIndexFromCaptain(int captain);
 int GetCharacterIndexFromSidekick(int sidekick);
 int GetCharacterIndexFromName(const char* name);

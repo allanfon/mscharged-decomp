@@ -8,6 +8,7 @@
 
 class TLComponentInstance;
 class TLImageInstance;
+class FETextureResource;
 class TLInstance;
 struct TLGroupInstance;
 
@@ -73,7 +74,9 @@ public:
     /* 0x0D8 */ TLGroupInstance* mContinueGroup;
     /* 0x0DC */ FEScrollBar mScrollBar;
     /* 0x290 */ int m_pad290;
-    /* 0x294 */ int mSelectedCaptain;
+    TLImageInstance* mSonicPortraitImage;
+    FETextureResource* mOriginalPortraitTexture;
+    int mSelectedCaptain;
     /* 0x298 */ int mSelectedSidekick;
     /* 0x29C */ int mDisplayMode;
     /* 0x2A0 */ int mSide;

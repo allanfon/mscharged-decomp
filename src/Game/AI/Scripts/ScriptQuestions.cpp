@@ -3143,7 +3143,9 @@ float WindingUpOrShooting(cFielder* pFielder)
         if (pFielder->GetActionState() == ACTION_REGULAR_SHOT
             || pFielder->GetActionState() == ACTION_SHOT_WINDUP
             || pFielder->GetActionState() == ACTION_SHOOT_TO_SCORE
-            || pFielder->GetActionState() == ACTION_MEGA_STRIKE)
+            || pFielder->GetActionState() == ACTION_MEGA_STRIKE
+            || (pFielder->GetCharacterClass() == SONIC
+                && pFielder->GetActionState() == ACTION_SUPER_POWER))
         {
             return 1.0f;
         }

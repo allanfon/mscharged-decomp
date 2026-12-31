@@ -4,6 +4,7 @@
 #include "Game/DB/GameProgress.h"
 #include "Game/DB/CharacterInfo.h"
 #include "Game/DB/SaveLoad.h"
+#include "Game/FE/feCupFlow.h"
 #include "Game/FE/feAsyncImage.h"
 #include "Game/FE/tlInstance.h"
 #include "Game/FE/FEAudio.h"
@@ -403,6 +404,11 @@ void ChooseSidekicksSceneV2::Update(float dt)
         {
             if (mSceneType == ChooseCaptainsSceneV2::ST_STRIKER_CUP)
             {
+                if (gChangingCupSidekicks)
+                {
+                    CancelChangeCupSidekicks();
+                    return;
+                }
                 FrontEndPresentation::GetInstance()->Call("RemoveStrikerCupCaptainHologram");
                 GameSceneManager::Instance()->Push(SCENE_CHOOSE_CAPTAINS_STRIKER_CUP, SCREEN_BACK, true);
             }
@@ -1224,6 +1230,11 @@ void ChooseSidekicksSceneV2::SubmitSidekickChoice()
     {
         mReadyPressed[0] = false;
         mCaptainComponents[0].SetReadyPromptVisible(false);
+        if (gChangingCupSidekicks)
+        {
+            FinishChangeCupSidekicks();
+            return;
+        }
         FEPopupMenu* popup = (FEPopupMenu*)GameSceneManager::Instance()->Push(SCENE_POPUP_MENU, SCREEN_NOTHING, true);
         popup->Create(POPUP_CUP_DIFFICULTY, Function<FnVoidVoid>(StartCupNormalSkill), Function<FnVoidVoid>(StartCupHighestSkill));
     }

@@ -26,6 +26,7 @@
 #include "NL/gl/gl.h"
 #include "NL/gl/glMemory.h"
 #include "NL/gl/glModel.h"
+#include "NL/gl/glMaterialParameters.h"
 #include "NL/gl/glState.h"
 #include "NL/gl/glTexture.h"
 #include "NL/glx/glxTexture.h"
@@ -528,6 +529,20 @@ bool CharacterLoader::FinalizeLoadingCharacterModel(int nModel)
     unsigned long numModels = 0;
     glModel* pModel = glEndLoadModel(mModelData[nModel],
         mModelSize[nModel], &numModels, glGetCurrentResourcePool());
+    // Keep the ouriço materials matte without changing other characters.
+    if (mCurrent->cc == SONIC && nModel == CHAR_MODEL_NORMAL)
+    {
+        const unsigned long specular = nlStringLowerHash("specularAmount");
+        for (unsigned long model = 0; model < numModels; ++model)
+        {
+            for (unsigned long i = 0; i < pModel[model].GetNumPackets(); ++i)
+            {
+                glModelPacket* packet = &pModel[model].packets[i];
+                if (glHasMaterialParameter(packet, specular))
+                    glSetMaterialFloatParameter(packet, specular, 0.0f);
+            }
+        }
+    }
     nlFree(mModelData[nModel]);
     mModelData[nModel] = 0;
     mTemplate->nCharacterModelID[nModel] = pModel->id;
@@ -773,7 +788,7 @@ bool CharacterLoader::StartLoadingSidekickSwapTexture()
     eCharacterClass captaincc = mCaptain[pEntry->nTeamID];
     eCharacterClass cc = pEntry->cc;
     const char* szName = GetCharacterInfo(cc).mName;
-    szCaptainName = GetCharacterInfo(captaincc).mName;
+    szCaptainName = (captaincc == 32) ? "sonic" : GetCharacterInfo(captaincc).mName; // MOD: uniformes dos sidekicks do ouriço
     const char* szTexName;
     if (cc == 13)
     {
@@ -862,7 +877,7 @@ bool CharacterLoader::FinalizeLoadingSidekickSwapTexture()
 
     pChar = g_pCharacters[mCurrent->nCharIdx];
     szName = GetCharacterInfo(cc).mName;
-    szCaptainName = GetCharacterInfo(captaincc).mName;
+    szCaptainName = (captaincc == 32) ? "sonic" : GetCharacterInfo(captaincc).mName; // MOD: uniformes dos sidekicks do ouriço
     if (cc == 13)
     {
         szTexName = "hammer";

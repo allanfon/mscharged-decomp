@@ -11,6 +11,7 @@
 
 #include "Game/AI/FilteredRandom.h"
 #include "Game/AI/Fielder.h"
+#include "Game/AI/Desire.h"
 #include "Game/AI/FielderActions.h"
 #include "Game/AI/AISandbox.h"
 #include "Game/AI/Powerups.h"
@@ -80,6 +81,47 @@
 #include "NL/nlAlgorithm.h"
 #include "NL/nlBindMember.inl"
 #include "NL/nlFunction.inl"
+
+static cFielder* sSonicMegaStrikeShooter = 0;
+static unsigned int sSonicMegaStrikePendingHits = 0;
+static unsigned int sSonicMegaStrikeCaughtCrystals = 0;
+static bool sSonicMegaStrikeResultReady = false;
+static cFielder* sSonicPowerStrikeShooter = 0;
+
+bool ArmSonicPowerStrike(cFielder* pShooter)
+{
+    if (pShooter == 0 || pShooter->m_DetChar.m_eCharacterClass != SONIC
+        || pShooter->m_pBall == 0)
+    {
+        return false;
+    }
+    // Clear a completed ouriço pointer/result left over from an earlier use so
+    // this meter's native handoff can be identified without a stale match.
+    if (g_pGame != 0 && !g_pGame->mbCaptainShotToScoreOn)
+    {
+        if (g_pGame->mpMegaStrikeShooter == pShooter)
+            g_pGame->mpMegaStrikeShooter = 0;
+        sSonicMegaStrikeShooter = 0;
+        sSonicMegaStrikePendingHits = 0;
+        sSonicMegaStrikeCaughtCrystals = 0;
+        sSonicMegaStrikeResultReady = false;
+    }
+    sSonicPowerStrikeShooter = pShooter;
+    return true;
+}
+
+bool IsSonicPowerStrike(const cFielder* pShooter)
+{
+    return pShooter != 0 && sSonicPowerStrikeShooter == pShooter;
+}
+
+void ClearSonicPowerStrike(const cFielder* pShooter)
+{
+    if (pShooter == 0 || sSonicPowerStrikeShooter == pShooter)
+    {
+        sSonicPowerStrikeShooter = 0;
+    }
+}
 #include "NL/nlConfig.h"
 #include "NL/nlMain.h"
 #include "NL/nlMath.h"
@@ -588,17 +630,28 @@ void cGame::InitMegaStrikeGameplay()
         tDebugPrintManager::Print(DC_NETWORK, buffer);
     }
 
-    g_pBall->m_uGoalType = GOAL_MEGA_STRIKE;
+    bool bSonicPowerStrike = IsSonicPowerStrike(mpMegaStrikeShooter);
+    if (!bSonicPowerStrike)
+        g_pBall->m_uGoalType = GOAL_MEGA_STRIKE;
 
     float accuracy = mpMegaStrikeShooter->m_fMegaStrikeAccuracy;
     float numBalls = mpMegaStrikeShooter->m_fMegaStrikeNumBalls;
     Goalie* pGoalie = mpMegaStrikeShooter->m_pTeam->GetOtherTeam()->GetGoalie();
+    if (bSonicPowerStrike)
+    {
+        sSonicMegaStrikeResultReady = false;
+        sSonicMegaStrikeShooter = 0;
+        sSonicMegaStrikePendingHits = 0;
+        SetSonicMegaStrikeVisuals(true);
+    }
     pGoalie->InitActionMegaStrike(numBalls, accuracy);
     mpMegaStrikeShooter->EndAction();
     mpMegaStrikeShooter->ClearInvincibility(0);
 }
 void cGame::CleanupMegaStrikeGameplay()
 {
+    // Presentation cleanup may run before CleanGoalieAction invokes
+    // FinishMegaStrike. Keep ouriço mode armed until Finish snapshots the misses.
     Goalie* pGoalie = mpMegaStrikeShooter->m_pTeam->GetOtherTeam()->GetGoalie();
     if (m_uMegastrikeGoals != 0)
     {
@@ -2177,6 +2230,11 @@ void DeliverGoalieExertEvent(cGame* pGame, const GoalieSaveData* pData)
 }
 void cGame::SetMegaStrikeShotResult(int shotIndex, bool scored)
 {
+    if (!scored && IsSonicPowerStrike(mpMegaStrikeShooter))
+    {
+        ++sSonicMegaStrikeCaughtCrystals;
+        NotifySonicCrystalCaught();
+    }
     if (scored)
     {
         m_uMegastrikeResults |= 1 << shotIndex;
@@ -2186,28 +2244,82 @@ void cGame::SetMegaStrikeShotResult(int shotIndex, bool scored)
         m_uMegastrikeResults &= ~(1 << shotIndex);
     }
 }
+bool ConsumeSonicMegaStrikeResult(cFielder* pShooter, unsigned int* pHits)
+{
+    if (!sSonicMegaStrikeResultReady || pShooter == 0
+        || pShooter != sSonicMegaStrikeShooter || pHits == 0)
+    {
+        return false;
+    }
+    *pHits = sSonicMegaStrikePendingHits;
+    sSonicMegaStrikeResultReady = false;
+    sSonicMegaStrikeShooter = 0;
+    sSonicMegaStrikePendingHits = 0;
+    return true;
+}
+
+// Publish the non-goal result before any of the native presentation paths can
+// bypass FinishMegaStrike. This lets ouriço leave the meter phase regardless of
+// whether the goalie was controlled by a player or the AI.
+bool PrepareSonicMegaStrikeResult(cGame* pGame)
+{
+    if (pGame == 0 || !IsSonicPowerStrike(pGame->mpMegaStrikeShooter))
+        return false;
+
+    cFielder* pShooter = pGame->mpMegaStrikeShooter;
+    if (!sSonicMegaStrikeResultReady || sSonicMegaStrikeShooter != pShooter)
+    {
+        sSonicMegaStrikeShooter = pShooter;
+        sSonicMegaStrikePendingHits = sSonicMegaStrikeCaughtCrystals;
+        sSonicMegaStrikeCaughtCrystals = 0;
+        sSonicMegaStrikeResultReady = true;
+    }
+    pGame->m_uMegastrikeGoals = 0;
+    pGame->m_uMegastrikeResults = 0;
+    return true;
+}
+
 void FinishMegaStrike(cGame* pGame)
 {
     if (g_pGame->m_eGameState == GS_UNLOADING)
     {
+        if (IsSonicPowerStrike(pGame->mpMegaStrikeShooter))
+        {
+            SetSonicMegaStrikeVisuals(false);
+            ClearSonicPowerStrike(pGame->mpMegaStrikeShooter);
+        }
         return;
     }
 
     unsigned int side = 1 - pGame->m_nMegastrikeDefendingTeam;
     cPlayer* pCaptain = g_pTeams[side]->GetCaptain();
 
+    bool bSonicSuperStrike = IsSonicPowerStrike(pGame->mpMegaStrikeShooter);
+    if (bSonicSuperStrike)
+    {
+        PrepareSonicMegaStrikeResult(pGame);
+        // A ouriço MegaStrike uses the native end event for presentation, but never scores.
+        SetSonicMegaStrikeVisuals(false);
+        ClearSonicPowerStrike(pGame->mpMegaStrikeShooter);
+    }
+
     MegaStrikeEndData data;
     data.defendingSide = pGame->m_nMegastrikeDefendingTeam;
-    data.goals = pGame->m_uMegastrikeGoals;
+    data.goals = bSonicSuperStrike ? 0 : pGame->m_uMegastrikeGoals;
+    // The result presentation iterates this count to reach its cleanup callback.
+    // ouriço's attack has crystal attempts but never scored goals.
     data.attempts = pGame->m_uMegastrikeNumShots;
-    data.unknown_08 = pGame->m_uMegastrikeResults;
+    data.unknown_08 = bSonicSuperStrike ? 0 : pGame->m_uMegastrikeResults;
     data.pPlayer = pCaptain;
     data.goalValue = -1;
 
-    g_pBall->m_pLastTouch = g_pTeams[side]->GetCaptain();
-    pGame->m_pTeamTouch[side] = pCaptain;
-    pGame->m_pScorer = pCaptain;
-    pGame->m_pAssister = 0;
+    if (!bSonicSuperStrike)
+    {
+        g_pBall->m_pLastTouch = g_pTeams[side]->GetCaptain();
+        pGame->m_pTeamTouch[side] = pCaptain;
+        pGame->m_pScorer = pCaptain;
+        pGame->m_pAssister = 0;
+    }
 
     if (pGame->m_uMegastrikeGoals != 0)
     {

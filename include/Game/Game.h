@@ -47,11 +47,17 @@ void SetFieldTilt(int relative, float xTilt, float yTilt);
 
 class cGame;
 void FinishMegaStrike(cGame* pGame);
+bool PrepareSonicMegaStrikeResult(cGame* pGame);
+bool ConsumeSonicMegaStrikeResult(cFielder* pShooter, unsigned int* pHits);
+bool ArmSonicPowerStrike(cFielder* pShooter);
+bool IsSonicPowerStrike(const cFielder* pShooter);
+void ClearSonicPowerStrike(const cFielder* pShooter);
 
 class cGame : public NetworkMessageReceiver
 {
     friend void SetFieldTilt(int relative, float xTilt, float yTilt);
     friend void FinishMegaStrike(cGame* pGame);
+    friend bool PrepareSonicMegaStrikeResult(cGame* pGame);
 
 public:
     void QueueCharacterElectrocuted(CollisionPlayerWallData* data);

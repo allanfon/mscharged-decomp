@@ -193,6 +193,8 @@ void RoadToStrikersCupHubScene::Update(float fDeltaT)
                 ShowCurrentCupRoundPage();
             else if (mSelectedButton == ButtonCupStats)
                 ShowFirstCupPage();
+            else if (mSelectedButton == ButtonChangeSidekicks)
+                ShowChangeCupSidekicks();
             return;
         }
         else if (mTransitionState == 3)
@@ -205,6 +207,30 @@ void RoadToStrikersCupHubScene::Update(float fDeltaT)
     {
         InitializePointerButtons();
         mPointerButtonsInitialized = true;
+    }
+
+    // MOD: atalho para trocar os sidekicks no meio da copa (sem punicao).
+    // O codigo do botao e provisorio: se conflitar, testar 49 ou outro.
+    const int kChangeSidekicksButton = 48;
+    if (mTransitionState == ROAD_TO_STRIKERS_CUP_ACTIVE && CanChangeCupSidekicks()
+        && g_pFEInput->JustPressed((eFEINPUT_PAD)gFEControllerIndex, kChangeSidekicksButton, true, 0))
+    {
+        mButtonPressed = true;
+        for (int i = 0; i < 4; ++i)
+        {
+            GetPointerInstance(i)->SetActiveSlide("waiting", true, false);
+        }
+        FEAudio::PlayAnimAudioEvent(0xF0AFD586, 0, 0, 1);
+        FEAudio::PlayAnimAudioEvent(0x6E5C794C, 0, 0, 1);
+        mTransitionState = ROAD_TO_STRIKERS_CUP_TRANSITIONING;
+        SHNavigation* changeNavigation = GetNavigationScene();
+        if (changeNavigation != 0)
+        {
+            changeNavigation->HideButtons();
+        }
+        mPresentation->SetActiveSlide("OUT", true);
+        mSelectedButton = ButtonChangeSidekicks;
+        return;
     }
 
     for (int i = 0; i < 4; ++i)

@@ -52,6 +52,7 @@ enum eCharacterClass
     DRYBONES = 17,
     MONTYMOLE = 18,
     SHYGUY = 19,
+    SONIC = 32,
 };
 
 enum eMovementState

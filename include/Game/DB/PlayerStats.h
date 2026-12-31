@@ -18,6 +18,7 @@ enum eTeamID
     TEAM_BOWSERJR = 9,
     TEAM_DIDDYKONG = 10,
     TEAM_PETEY = 11,
+    TEAM_SONIC = 12,
 };
 
 enum eSidekickID

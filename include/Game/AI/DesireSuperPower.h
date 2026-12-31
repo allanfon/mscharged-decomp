@@ -51,6 +51,13 @@ private:
     void UpdateDK(DesireUpdate*, float);
     void UpdatePeach(DesireUpdate*, float);
 
+    void UpdateSonic(DesireUpdate*, float);
+    int mSonicPhase;
+    float mSonicPhaseTime;
+    float mSonicFlightOriginZ;
+    unsigned int mSonicPendingHits;
+    int mSonicNextTargetIndex;
+
     void* mpDKShockAvoidable;
     cFielder* mpTarget;
     nlVector2 mvPathPoints[8];

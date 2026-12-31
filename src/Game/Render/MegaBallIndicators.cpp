@@ -64,6 +64,8 @@ bool gMegaBallTimerVisible;
 bool lbl_806E15ED;
 u32 gLastMegaBallPointerPacketTicker;
 bool gRemoteMegaBallPointerReceived;
+static bool sSonicMegaStrikeVisuals = false;
+static float sSonicBarrierPulseTime = 0.0f;
 float gRemoteMegaBallPointerX;
 float gRemoteMegaBallPointerY;
 u16 gRemoteMegaBallPointerAngle;
@@ -479,6 +481,131 @@ static inline void DrawState(const MegaBallIndicator& state)
     }
 }
 
+static void SetSonicHudQuad(glPoly2& poly, float x0, float y0,
+    float x1, float y1, float x2, float y2, float x3, float y3,
+    u8 r, u8 g, u8 b, u8 a)
+{
+    nlVec2Set(poly.m_pos[0], x0, y0);
+    nlVec2Set(poly.m_pos[1], x1, y1);
+    nlVec2Set(poly.m_pos[2], x2, y2);
+    nlVec2Set(poly.m_pos[3], x3, y3);
+    for (int i = 0; i < 4; ++i)
+    {
+        nlVec2Set(poly.m_uv[i], 0.5f, 0.5f);
+        nlColourSet(poly.m_colour[i], r, g, b, a);
+    }
+    poly.depth = -0.5f;
+    poly.Attach(GetLayerView(eCLV_UnsortedOrtho640), 0, 0);
+}
+
+static void DrawSonicBarrierLine(glPoly2& poly, float x1, float y1,
+    float x2, float y2, float thickness, u8 alpha)
+{
+    float dx = x2 - x1;
+    float dy = y2 - y1;
+    float length = sqrtf(dx * dx + dy * dy);
+    if (length < 0.001f) return;
+    float nx = -dy * thickness / length;
+    float ny = dx * thickness / length;
+    SetSonicHudQuad(poly,
+        x1 + nx, y1 + ny, x1 - nx, y1 - ny,
+        x2 - nx, y2 - ny, x2 + nx, y2 + ny,
+        60, 205, 255, alpha);
+}
+
+static void DrawSonicCrystalBarrier()
+{
+    float pulse = sSonicBarrierPulseTime > 0.0f
+        ? sSonicBarrierPulseTime / 0.25f : 0.0f;
+    if (pulse > 1.0f) pulse = 1.0f;
+    u8 fillAlpha = (u8)(24.0f + 42.0f * pulse);
+    u8 lineAlpha = (u8)(66.0f + 175.0f * pulse);
+
+    glSetDefaultState(false);
+    glSetRasterState(GLS_AlphaBlend, 1);
+    glSetRasterState(GLS_AlphaTest, 1);
+    glSetRasterState(GLS_AlphaTestRef, 0);
+    glSetCurrentRasterState(glHandleizeRasterState());
+    glSetCurrentTexture(glGetTexture("global/white"), GLTT_Diffuse);
+    glSetCurrentTextureState(glHandleizeTextureState());
+
+    glPoly2 poly;
+    // Glassy hexagonal gate behind the target crystals and Wii pointer.
+    SetSonicHudQuad(poly, 320.0f, 84.0f, 190.0f, 162.0f,
+        190.0f, 318.0f, 320.0f, 396.0f,
+        25, 145, 235, fillAlpha);
+    SetSonicHudQuad(poly, 320.0f, 84.0f, 320.0f, 396.0f,
+        450.0f, 318.0f, 450.0f, 162.0f,
+        45, 190, 255, fillAlpha);
+
+    const float x[6] = { 320.0f, 450.0f, 450.0f, 320.0f, 190.0f, 190.0f };
+    const float y[6] = { 84.0f, 162.0f, 318.0f, 396.0f, 318.0f, 162.0f };
+    for (int i = 0; i < 6; ++i)
+    {
+        int next = (i + 1) % 6;
+        DrawSonicBarrierLine(poly, x[i], y[i], x[next], y[next], 4.5f, lineAlpha);
+    }
+
+    DrawSonicBarrierLine(poly, 240.0f, 190.0f, 400.0f, 290.0f, 2.0f, fillAlpha + 22);
+    DrawSonicBarrierLine(poly, 400.0f, 190.0f, 240.0f, 290.0f, 2.0f, fillAlpha + 22);
+    glSetDefaultState(false);
+}
+static bool DrawSonicMegaStrikeSymbol(int x, int y, float width,
+    float height, float opacity, unsigned int texture)
+{
+    bool crystal = texture == gMegaBallTargetTextureId
+        || texture == gMegaBallDefaultTextureId;
+    bool pointer = texture == gMegaBallIndicatorTextures[1];
+    bool caughtCrystal = texture == gMegaBallIndicatorTextures[2];
+    if (!sSonicMegaStrikeVisuals || (!crystal && !pointer && !caughtCrystal))
+        return false;
+
+    u8 alpha = (u8)(255.0f * opacity);
+    glPoly2 poly;
+    glSetCurrentTexture(glGetTexture("global/white"), GLTT_Diffuse);
+    glSetCurrentTextureState(glHandleizeTextureState());
+
+    if (crystal)
+    {
+        SetSonicHudQuad(poly, (float)x, (float)y - height * 0.5f,
+            (float)x - width * 0.5f, (float)y,
+            (float)x, (float)y + height * 0.5f,
+            (float)x + width * 0.5f, (float)y,
+            45, 190, 255, alpha);
+        return true;
+    }
+
+    if (caughtCrystal)
+    {
+        // A caught crystal pops as a cyan diamond with short radial facets.
+        SetSonicHudQuad(poly, (float)x, (float)y - height * 0.35f,
+            (float)x - width * 0.3f, (float)y,
+            (float)x, (float)y + height * 0.35f,
+            (float)x + width * 0.3f, (float)y,
+            115, 235, 255, alpha);
+        DrawSonicBarrierLine(poly, (float)x - width * 0.42f,
+            (float)y - height * 0.32f, (float)x - width * 0.25f,
+            (float)y - height * 0.18f, 1.5f, alpha);
+        DrawSonicBarrierLine(poly, (float)x + width * 0.42f,
+            (float)y + height * 0.32f, (float)x + width * 0.25f,
+            (float)y + height * 0.18f, 1.5f, alpha);
+        return true;
+    }
+
+    // The active Wii pointer is a compact yellow zig-zag bolt.
+    SetSonicHudQuad(poly, (float)x - width * 0.05f, (float)y - height * 0.5f,
+        (float)x - width * 0.45f, (float)y + height * 0.05f,
+        (float)x - width * 0.05f, (float)y + height * 0.05f,
+        (float)x + width * 0.45f, (float)y - height * 0.5f,
+        255, 244, 90, alpha);
+    SetSonicHudQuad(poly, (float)x - width * 0.05f, (float)y - height * 0.05f,
+        (float)x - width * 0.45f, (float)y + height * 0.5f,
+        (float)x + width * 0.05f, (float)y + height * 0.5f,
+        (float)x + width * 0.45f, (float)y - height * 0.05f,
+        255, 210, 40, alpha);
+    return true;
+}
+
 void DrawMegaBallIndicator(int nX, int nY, unsigned int nTexture,
     float fWidth, float fHeight, float fOpacity, float fAngle)
 {
@@ -510,6 +637,9 @@ void DrawMegaBallIndicator(int nX, int nY, unsigned int nTexture,
             fWidth *= 0.8f;
         }
     }
+
+    if (DrawSonicMegaStrikeSymbol(nX, nY, fWidth, fHeight, fOpacity, nTexture))
+        return;
 
     poly.SetupRotatedRectangle((float)nX, (float)nY, fWidth, fHeight, fAngle, 10000000000.0f);
     nlColour colour;
@@ -762,6 +892,9 @@ have_controller_data:
 
 void RenderMegaBallIndicators()
 {
+    if (sSonicMegaStrikeVisuals)
+        DrawSonicCrystalBarrier();
+
     MegaBallIndicator* pFirstState = gMegaBallIndicators;
     MegaBallIndicator* pSecondState = gMegaBallTargetIndicators;
     unsigned int i;
@@ -793,6 +926,12 @@ void RenderMegaBallIndicators()
 
 void UpdateMegaBallIndicators(float fDeltaT)
 {
+    if (sSonicBarrierPulseTime > 0.0f)
+    {
+        sSonicBarrierPulseTime -= fDeltaT;
+        if (sSonicBarrierPulseTime < 0.0f)
+            sSonicBarrierPulseTime = 0.0f;
+    }
     MegaBallIndicator* pFirstState = gMegaBallIndicators;
     MegaBallIndicator* pSecondState = gMegaBallTargetIndicators;
     unsigned int i;
@@ -1071,4 +1210,17 @@ void ReceiveMegaBallPointerUpdate(void* pMessage)
 inline MegaBallIndicator::MegaBallIndicator()
 {
     ResetMegaBallIndicator(this, 0);
+}
+
+
+void NotifySonicCrystalCaught()
+{
+    if (sSonicMegaStrikeVisuals)
+        sSonicBarrierPulseTime = 0.25f;
+}
+
+void SetSonicMegaStrikeVisuals(bool active)
+{
+    sSonicMegaStrikeVisuals = active;
+    if (!active) sSonicBarrierPulseTime = 0.0f;
 }

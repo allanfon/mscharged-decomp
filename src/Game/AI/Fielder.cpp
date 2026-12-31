@@ -1016,7 +1016,7 @@ bool cFielder::EndBowserSuperPower(bool value)
 bool cFielder::EndMarioSuperPower()
 {
     bool active = false;
-    if (m_DetChar.m_eCharacterClass == MARIO
+    if ((m_DetChar.m_eCharacterClass == MARIO || m_DetChar.m_eCharacterClass == SONIC)
         && IsConcurrentStateActive(m_pAIContext->mScriptMachine, FIELDER_DESIRE_SUPER_POWER))
     {
         active = true;

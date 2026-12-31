@@ -47,8 +47,17 @@ bool InflateStream::Process(void* input, unsigned int size)
     int ret;
     do
     {
-        state.avail_out = 0x40000;
-        state.next_out = (Bytef*)output;
+        // Keep zlib inside the caller's declared output buffer.  The old
+        // code always offered 256 KiB and checked total_out only afterwards,
+        // which could already have overwritten the following allocation.
+        unsigned int remainingOutput = outputSize == 0 ? 0x40000
+            : (state.total_out < outputSize ? outputSize - state.total_out : 0);
+        bool probeOutput = outputSize != 0 && remainingOutput == 0;
+        unsigned int outputCapacity = probeOutput ? 1
+            : (remainingOutput < 0x40000 ? remainingOutput : 0x40000);
+        unsigned char overflowProbe;
+        state.avail_out = outputCapacity;
+        state.next_out = probeOutput ? &overflowProbe : (Bytef*)output;
         ret = inflate(&state, Z_NO_FLUSH);
         if (ret == Z_STREAM_ERROR)
             return false;
@@ -61,7 +70,10 @@ bool InflateStream::Process(void* input, unsigned int size)
             return false;
         }
 
-        output = (Bytef*)output + (0x40000 - state.avail_out);
+        if (probeOutput && state.avail_out == 0)
+            return false;
+        if (!probeOutput)
+            output = (Bytef*)output + (outputCapacity - state.avail_out);
         if (outputSize != 0 && state.total_out > outputSize)
             return false;
     } while (state.avail_out == 0);

@@ -5,6 +5,11 @@
 #include <stdio.h>
 
 #include "Game/DB/CharacterInfo.h"
+#include "Game/FE/feTextureResource.h"
+#include "NL/gl/gl.h"
+#include "NL/gl/glState.h"
+#include "NL/gl/glMemory.h"
+#include "NL/gl/glTexture.h"
 #include "Game/DB/GameProgress.h"
 #include "Game/DB/StadiumInfo.h"
 #include "Game/FE/feFinder.h"
@@ -61,6 +66,50 @@ void ZeroFloat(float* value)
     *value = 0.0f;
 }
 
+FETextureResource* GetSonicPortraitResource(bool profile)
+{
+    static FETextureResource portrait;
+    static FETextureResource profilePortrait;
+    FETextureResource& resource = profile ? profilePortrait : portrait;
+    unsigned long texture = glGetTexture(profile ? "sonic_ui/portrait_profile" : "sonic_ui/portrait");
+    if (!glTextureLoad(texture))
+    {
+        if (glGetCurrentResourcePool() == 0 ||
+            !glLoadTextureBundle("art/fe/sonic_portraits.rlt", glGetCurrentResourcePool()))
+            return 0;
+        texture = glGetTexture(profile ? "sonic_ui/portrait_profile" : "sonic_ui/portrait");
+        if (texture == 0 || !glTextureLoad(texture))
+            return 0;
+    }
+    resource.SetTextureHandle(texture);
+    resource.m_bValid = true;
+    return &resource;
+}
+
+static void SetSonicNameInInstances(TLInstance* last)
+{
+    if (last == 0) return;
+    TLInstance* current = last->m_next;
+    for (;;)
+    {
+        if (current->m_type == TLAT_TEXT)
+            static_cast<TLTextInstance*>(current)->SetString((const unsigned short*)L"SONIC");
+        if (current->m_type == TLAT_COMPONENT)
+        {
+            TLSlide* slide = static_cast<TLComponentInstance*>(current)->GetActiveSlide();
+            if (slide != 0) SetSonicNameInInstances(slide->pChildren);
+        }
+        SetSonicNameInInstances(current->pChildren);
+        if (current == last) break;
+        current = current->m_next;
+    }
+}
+
+void SetSonicNameInSlide(TLSlide* slide)
+{
+    if (slide != 0) SetSonicNameInInstances(slide->pChildren);
+}
+
 const char* GetLOCCharacterName(eTeamID teamid)
 {
     return GetLOCTeamName(teamid);
@@ -83,7 +132,7 @@ eCharacterClass ConvertToCharacterClass(eSidekickID sidekickID)
 
 const char* GetTeamName(eTeamID teamID)
 {
-    return GetCharacterInfo(GetCharacterIndexFromCaptain(teamID)).mName;
+    return GetUICaptainName(GetCharacterInfo(GetCharacterIndexFromCaptain(teamID)));
 }
 
 const char* GetSidekickName(eSidekickID sidekickID)

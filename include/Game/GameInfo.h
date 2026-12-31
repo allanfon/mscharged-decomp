@@ -203,7 +203,7 @@ public:
     /* 0x027C */ u8 mUseCurGameSettings;
     /* 0x027D */ u8 unknown_0x27D[3];
     /* 0x0280 */ AudioSettings mCurGameAudioSettings;
-    /* 0x0298 */ GameRules mRulesTable[12];
+    /* 0x0298 */ GameRules mRulesTable[13]; // MOD: +1 posicao para o ouriço (ID 12)
     /* 0x0328 */ GameInfoSaveSlot mSaveSlots[10];
     /* 0x71C8 */ int unknown_0x71C8;
     /* 0x71CC */ u8 unknown_0x71CC[4];

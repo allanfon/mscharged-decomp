@@ -25,6 +25,7 @@
 #include "NL/nlFunction.inl"
 
 bool gMainMenuInputResetPending;
+bool gChangingCupSidekicks;
 int gCupAwardModelCount;
 StadiumCupTrophyDrawable* gCupAwardModels[10];
 unsigned int gFEControllerIndex;
@@ -239,8 +240,16 @@ void AdvanceCupFlow(bool pad)
         else
         {
             FEMusic::StartStreamIfDifferent(9);
-            CupManager::s_pInstance->RestoreCupRecord();
-            CupManager::s_pInstance->RestartCupSeries();
+            if (cupManager->mState == CUP_STATE_ELIMINATED || cupManager->mState == CUP_STATE_FINAL_LOST)
+            {
+                // MOD: eliminado no mata-mata ou derrotado na final volta so ao inicio do mata-mata
+                cupManager->RestartKnockoutPhase();
+            }
+            else
+            {
+                CupManager::s_pInstance->RestoreCupRecord();
+                CupManager::s_pInstance->RestartCupSeries();
+            }
             GameSceneManager::Instance()->Push(SCENE_ROAD_TO_STRIKERS_CUP, SCREEN_NOTHING, true);
             SaveLoad::StartSave(false);
         }
@@ -804,4 +813,41 @@ void ResetCupFlow()
         navigation->SetButtons(NAVIGATION_BUTTON_NONE, true);
     }
     FrontEndPresentation::GetInstance()->Call("TransitionCupToChooseNewCaptain");
+}
+
+// MOD: trocar sidekicks no meio da copa (sem punicao)
+bool CanChangeCupSidekicks()
+{
+    CupManager* cupManager = CupManager::s_pInstance;
+    int roundNumber = cupManager->GetCurrentRoundNumber();
+    return cupManager->GetCurrentMode() != CUP_NONE
+        && roundNumber != -5 && roundNumber != -6
+        && !cupManager->mGameInProgress;
+}
+
+void ShowChangeCupSidekicks()
+{
+    CupManager* cupManager = CupManager::s_pInstance;
+    cupManager->mPendingCupTeam = cupManager->GetUserSelectedCupTeam();
+    gChangingCupSidekicks = true;
+    GameSceneManager::Instance()->Push(SCENE_CHOOSE_SIDEKICKS_STRIKER_CUP, SCREEN_FORWARD, true);
+}
+
+void FinishChangeCupSidekicks()
+{
+    CupManager* cupManager = CupManager::s_pInstance;
+    cupManager->ChangeUserSidekicks(cupManager->GetPendingCupSidekicks());
+    cupManager->mPendingCupTeam = TEAM_INVALID;
+    gChangingCupSidekicks = false;
+    FrontEndPresentation::GetInstance()->Call("RemoveStrikerCupCaptainHologram");
+    SaveLoad::StartSave(false);
+    GameSceneManager::Instance()->Push(SCENE_ROAD_TO_STRIKERS_CUP, SCREEN_BACK, true);
+}
+
+void CancelChangeCupSidekicks()
+{
+    CupManager::s_pInstance->mPendingCupTeam = TEAM_INVALID;
+    gChangingCupSidekicks = false;
+    FrontEndPresentation::GetInstance()->Call("RemoveStrikerCupCaptainHologram");
+    GameSceneManager::Instance()->Push(SCENE_ROAD_TO_STRIKERS_CUP, SCREEN_BACK, true);
 }

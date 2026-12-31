@@ -7,6 +7,8 @@
 #include "Game/DB/StatsTracker.h"
 #include "Game/FE/feHelpFuncs.h"
 #include "Game/FE/feAsyncImage.h"
+#include "Game/FE/feHelpFuncs_decl.h"
+#include "Game/FE/tlImageInstance.h"
 #include "Game/FE/feInlineHasher.h"
 #include "Game/FE/feFinder_impl.h"
 #include "Game/FE/fePackage.h"
@@ -54,8 +56,8 @@ HUDOverlay::~HUDOverlay()
 void HUDOverlay::Update(float fDeltaT)
 {
     BaseSceneHandler::Update(fDeltaT);
-    mAsyncImage[0]->Update(true);
-    mAsyncImage[1]->Update(true);
+    if (mAsyncImage[0] != 0) mAsyncImage[0]->Update(true);
+    if (mAsyncImage[1] != 0) mAsyncImage[1]->Update(true);
     if (!g_hudVisible)
     {
         SetVisible(false);
@@ -232,7 +234,9 @@ void HUDPowerUpDisplay::DisplayPowerUps(float fDeltaT)
                 pTextureResource[i] = m_pPowerUpTextures->m_pChomp;
                 break;
             case POWER_UP_MARIO:
-                pTextureResource[i] = m_pPowerUpTextures->m_pCaptainAbility[0];
+                pTextureResource[i] = g_pTeams[team]->GetCaptain() != 0 &&
+                    g_pTeams[team]->GetCaptain()->GetCharacterClass() == SONIC
+                    ? GetSonicPortraitResource() : m_pPowerUpTextures->m_pCaptainAbility[0];
                 break;
             case POWER_UP_DONKEYKONG:
                 pTextureResource[i] = m_pPowerUpTextures->m_pCaptainAbility[3];
@@ -376,6 +380,15 @@ void HUDOverlay::SetTeamIcons()
         pCompRight, HUD_NAMES[1], "mario_right"));
     for (int i = 0; i < 2; i++)
     {
+        if (nlSingleton<GameInfoManager>::Instance()->GetTeam(i) == TEAM_SONIC)
+        {
+            TLImageInstance* image = mAsyncImage[i]->mImageInstance;
+            delete mAsyncImage[i];
+            mAsyncImage[i] = 0;
+            FETextureResource* portrait = GetSonicPortraitResource();
+            if (image != 0 && portrait != 0) image->SetTextureResource(portrait);
+            continue;
+        }
         char path[64];
         nlSNPrintf(path, sizeof(path), "fe/captain_icons/captain_icons_%s",
             GetTeamName((eTeamID)nlSingleton<GameInfoManager>::Instance()->GetTeam(i)));

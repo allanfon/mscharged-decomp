@@ -1456,6 +1456,80 @@ void EmitTackleImpact(cPlayer* pCharacter)
     pController->SetVelocity(v3Zero);
 }
 
+// Brief particle streams using the existing electric effect group.
+static void EmitSonicStream(const nlVector3& start, const nlVector3& velocity)
+{
+    EffectsGroup* group = EmissionManager::Instance()->GetEffectsGroup("electrocution");
+    if (group == 0) return;
+    EmissionController* controller = EmissionManager::Instance()->Create(group, 3, true, 0);
+    if (controller == 0) return;
+    controller->SetPosition(start);
+    controller->SetVelocity(velocity);
+}
+
+void EmitSonicCharge(cFielder* pFielder)
+{
+    if (pFielder == 0) return;
+    nlVector3 center = pFielder->GetJointPosition(pFielder->m_nHeadJointIndex);
+    const float dx[4] = { 0.8f, -0.8f, 0.0f, 0.0f };
+    const float dy[4] = { 0.0f, 0.0f, 0.8f, -0.8f };
+    // Short inward streams start above and around ouriço, then fall into him.
+    for (int i = 0; i < 4; ++i)
+    {
+        nlVector3 start = center;
+        start.x += dx[i];
+        start.y += dy[i];
+        start.z += 2.4f;
+        nlVector3 velocity = { -dx[i] * 2.5f, -dy[i] * 2.5f, -7.0f };
+        EmitSonicStream(start, velocity);
+    }
+}
+
+void EmitSonicDischarge(cFielder* pFielder)
+{
+    if (pFielder == 0) return;
+    // One compact electrical burst around ouriço, with no attached emitter.
+    nlVector3 center = pFielder->GetJointPosition(pFielder->m_nHeadJointIndex);
+    const float dx[8] = { 1.0f, 0.7071f, 0.0f, -0.7071f, -1.0f, -0.7071f, 0.0f, 0.7071f };
+    const float dy[8] = { 0.0f, 0.7071f, 1.0f, 0.7071f, 0.0f, -0.7071f, -1.0f, -0.7071f };
+    for (int i = 0; i < 8; ++i)
+    {
+        nlVector3 velocity = { dx[i] * 4.0f, dy[i] * 4.0f, 0.2f };
+        EmitSonicStream(center, velocity);
+    }
+}
+
+// Show the Crystal Canyon vanish effect only on a player being eliminated.
+void EmitSonicHit(cFielder* source, cFielder* target)
+{
+    if (source == 0 || target == 0) return;
+    nlVector3 position = target->m_DetChar.m_v3Position;
+    position.z += 0.9f;
+    // The generic effect is loaded in every stadium. Crystal Canyon's named
+    // one-shot groups are optional, so never make the visible zap depend on
+    // that stage-specific bundle.
+    EmitSonicStream(position, v3Zero);
+    // Crystal Canyon already uses this one-shot group for the visible strike
+    // at each player. Reuse it here so each ouriço hit reads as a zap before
+    // the existing player-explode/shatter cleanup runs.
+    EffectsGroup* zap = EmissionManager::Instance()->GetEffectsGroup(
+        "crystal_canyon_zap");
+    if (zap != 0)
+    {
+        EmissionController* zapController = EmissionManager::Instance()->Create(
+            zap, 2, true, 0);
+        if (zapController != 0) zapController->SetPosition(position);
+    }
+    EffectsGroup* group = EmissionManager::Instance()->GetEffectsGroup(
+        "crystal_canyon_player_explode");
+    if (group == 0) return;
+    EmissionController* controller = EmissionManager::Instance()->Create(
+        group, 2, true, 0);
+    if (controller == 0) return;
+    controller->SetPosition(position);
+    controller->SetVelocity(v3Zero);
+}
+
 void EmitDKSuperCharge(cFielder* pFielder)
 {
     EmissionController* pController = EmitGeneric(pFielder, "dk_super_charge", 0);

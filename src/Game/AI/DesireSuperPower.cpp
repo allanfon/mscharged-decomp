@@ -3,6 +3,7 @@
 #include "NL/nlIntersection.h"
 #include "Game/AI/FielderAbility.h"
 #include "Game/AI/DesireSuperPower.h"
+extern bool gMegaStrikeUsePassButton;
 #include "Game/AI/Fuzzy.h"
 
 #include "Game/AI/AIPad.h"
@@ -10,6 +11,8 @@
 #include "Game/AI/AvoidableObject.h"
 #include "Game/AI/DesireUpdate.inl"
 #include "Game/AI/Fielder.h"
+#include "Game/AI/FielderActions.h"
+#include "Game/Ball.h"
 #include "Game/AI/Powerups.h"
 #include "Game/AI/FuzzyAIRuntime.h"
 #include "Game/AI/Scripts/ScriptQuestions.h"
@@ -24,6 +27,8 @@
 #include "Game/Event.h"
 #include "Game/Game.h"
 #include "Game/Goalie.h"
+#include "Game/NetworkPeer.h"
+#include "Game/NetworkSession.h"
 #include "Game/MathHelpers.h"
 #include "Game/EventDataTypes.h"
 #include "Game/Field.h"
@@ -163,6 +168,11 @@ int gWarioRunTransitionHash = 0;
  */
 DesireSuperPower::DesireSuperPower()
     : Desire(FIELDER_DESIRE_SUPER_POWER, UnsetTransitionFunc(g_UnsetTransitionFunc))
+    , mSonicPhase(0)
+    , mSonicPhaseTime(0.0f)
+    , mSonicFlightOriginZ(0.0f)
+    , mSonicPendingHits(0)
+    , mSonicNextTargetIndex(0)
     , mpDKShockAvoidable(0)
     , mpTarget(0)
 {
@@ -247,6 +257,29 @@ bool DesireSuperPower::Initialize(void* context)
         m_pFielder->PlayImpactCameraRumble();
         result = true;
         break;
+    case SONIC:
+        // The ouriço power uses a ball-based windup and release. Refuse to start
+        // it without possession so the ordinary no-ball action path is untouched.
+        if (m_pFielder->m_pBall == 0)
+        {
+            mSonicPhase = 0;
+            result = false;
+            break;
+        }
+        mSonicPhase = 1;
+        mSonicPhaseTime = 0.0f;
+        mSonicFlightOriginZ = m_pFielder->m_DetChar.m_v3Position.z;
+        mSonicPendingHits = 0;
+        mSonicNextTargetIndex = 0;
+        m_pFielder->InitDesire(FIELDER_DESIRE_FINISH_ACTION, 0.5f, -1.0f, fvNotSet, fvNotSet);
+        m_pFielder->SetAction(ACTION_SUPER_POWER);
+        m_pFielder->SetWindupWBAnimState();
+        m_pFielder->InitMovementFromAnim(0, gSuperPowerZeroVector, 0.15f, false);
+        mMaxDuration = 12.0f;
+        result = m_pFielder->m_eActionState == ACTION_SUPER_POWER;
+        if (result) EmitSonicCharge(m_pFielder);
+        else mSonicPhase = 0;
+        break;
     case MARIO:
         m_pFielder->m_pTweaks = m_pFielder->m_pSuperPowerTweaks;
         m_pFielder->BlendPlayerScale(gSuperGrowScale, gSuperGrowTime, -1.0f);
@@ -325,7 +358,8 @@ bool DesireSuperPower::Initialize(void* context)
         unsigned long sound = PowerupBase::GetSoundType(
             (ePowerUpType)m_pFielder->m_pCharacterInfo->mCaptainPowerup,
             PowerupBase::PWRUP_SOUND_ACTIVATE);
-        if (m_pFielder->m_DetChar.m_eCharacterClass == MARIO
+        if (m_pFielder->m_DetChar.m_eCharacterClass == SONIC
+            || m_pFielder->m_DetChar.m_eCharacterClass == MARIO
             || m_pFielder->m_DetChar.m_eCharacterClass == LUIGI)
         {
             PlayCaptainPowerupStream(18, sound, m_pFielder);
@@ -373,6 +407,9 @@ void DesireSuperPower::Update(
         break;
     case LUIGI:
         UpdateLuigi(update, fDeltaT);
+        break;
+    case SONIC:
+        UpdateSonic(update, fDeltaT);
         break;
     case MARIO:
         UpdateMario(update, fDeltaT);
@@ -440,6 +477,33 @@ void DesireSuperPower::Cleanup()
         m_pFielder->BlendPlayerScale(1.0f, gSuperShrinkTime, 1.0f);
         EmitSuperShrink(m_pFielder);
         break;
+    case SONIC:
+        // EndAction is part of the native goalie handoff. Keep the special-mode
+        // flag until FinishMegaStrike owns/clears it, but clear pre-handoff cancels.
+        if (mSonicPhase >= 5 && mSonicPhase <= 8)
+        {
+            nlVector3 position = m_pFielder->m_DetChar.m_v3Position;
+            position.z = mSonicFlightOriginZ;
+            m_pFielder->SetPosition(position);
+        }
+        bool bNativeSonicStrikeActive = g_pGame != 0
+            && g_pGame->mpMegaStrikeShooter == m_pFielder
+            && g_pGame->mbCaptainShotToScoreOn;
+        // FinishMegaStrike clears the native flags before ouriço's discharge and
+        // return animation run. Keep this desire alive through phases 5-8 while
+        // ouriço still owns the super-power action; pre-discharge cancellation
+        // still clears normally, and StartRunning lets cleanup finish at the end.
+        bool bSonicDischargeActive = mSonicPhase >= 5 && mSonicPhase <= 8
+            && m_pFielder->m_eActionState == ACTION_SUPER_POWER;
+        if (!bNativeSonicStrikeActive && !bSonicDischargeActive)
+        {
+            ClearSonicPowerStrike(m_pFielder);
+            mSonicPhase = 0;
+            mSonicPhaseTime = 0.0f;
+            mSonicPendingHits = 0;
+            mSonicNextTargetIndex = 0;
+        }
+        break;
     case MARIO:
         m_pFielder->m_pTweaks
             = m_pFielder->m_pNormalTweaks;
@@ -493,7 +557,8 @@ void DesireSuperPower::Cleanup()
         (ePowerUpType)m_pFielder->m_pCharacterInfo->mCaptainPowerup,
         PowerupBase::PWRUP_SOUND_ACTIVATE);
     StopCaptainPowerupStream(sound, m_pFielder);
-    if ((m_pFielder->m_DetChar.m_eCharacterClass == MARIO)
+    if ((m_pFielder->m_DetChar.m_eCharacterClass == SONIC)
+        || (m_pFielder->m_DetChar.m_eCharacterClass == MARIO)
         || (m_pFielder->m_DetChar.m_eCharacterClass == LUIGI))
     {
         ResumeSuddenDeathMusic();
@@ -865,6 +930,209 @@ void DesireSuperPower::UpdateLuigi(DesireUpdate* update, float fDeltaT)
         }
         break;
     }
+}
+
+// ouriço charges while holding the ball. A hit or lost possession cancels the
+// windup before the native meter or any discharge can run.
+void DesireSuperPower::UpdateSonic(DesireUpdate* update, float dt)
+{
+    if (!g_pGame->IsGameplayOrOvertime())
+    {
+        *update = 1;
+        return;
+    }
+
+    if (mSonicPhase == 1)
+    {
+        if (m_pFielder->m_eActionState != ACTION_SUPER_POWER
+            || m_pFielder->m_pBall == 0)
+        {
+            // A hit or other interruption cancels the windup before any strike starts.
+            ClearSonicPowerStrike(m_pFielder);
+            *update = 1;
+            return;
+        }
+
+        mSonicPhaseTime += dt;
+        if (mSonicPhaseTime >= 1.25f)
+        {
+            // Arm only this use; ordinary ouriço MegaStrikes keep the score path.
+            if (!ArmSonicPowerStrike(m_pFielder))
+            {
+                *update = 1;
+                return;
+            }
+            // Reuse native meter timing and goalie interaction.
+            m_pFielder->InitActionMegaStrikeMeter(true);
+            // The native meter initializer selects the ordinary kick pose.
+            // Keep its state/timer, but replace that visible pose for ouriço.
+            m_pFielder->SetAnimState(0x68, true, 0.15f, false, false);
+            mSonicPhase = 4;
+            mSonicPhaseTime = 0.0f;
+        }
+        return;
+    }
+
+    if (mSonicPhase == 4)
+    {
+        if (m_pFielder->m_eActionState == ACTION_SHOOT_TO_SCORE)
+        {
+            bool bButtonPressed = false;
+            // Offline games have no received-input queue, so they must drive
+            // the native meter directly even when pad ownership cannot resolve.
+            int nParam = g_pNetworkSession->IsLiveNetworkGame() ? 0 : 1;
+            DetInput* pPad = m_pFielder->GetGlobalPad();
+            if (pPad != 0 && pPad->m_pMyUser != 0)
+            {
+                cGlobalPad* pInputPad = ((NetworkPeerChannel*)pPad->m_pMyUser)->GetLocalChannelPad();
+                if (pInputPad != 0)
+                {
+                    bButtonPressed = pInputPad->PlatJustPressed(gMegaStrikeUsePassButton ? 0x1B : 0x1C, true);
+                    nParam = 1;
+                }
+            }
+
+            m_pFielder->UpdateMegaStrikeMeter(dt, bButtonPressed, nParam);
+            HandlePlayerPowerupInput(m_pFielder);
+            return;
+        }
+
+        if (m_pFielder->m_eActionState == ACTION_MEGA_STRIKE)
+        {
+            mSonicPhase = 6;
+            m_pFielder->EndStar();
+            // The meter transition may restore a captain kick pose; preserve
+            // native movement/velocity while keeping ouriço's power pose visible.
+            m_pFielder->SetAnimState(0x68, true, 0.15f, false, false);
+            m_pFielder->ActionMegaStrike(dt);
+            return;
+        }
+
+        // The native intro hands control to the goalie and calls EndAction on
+        // ouriço before the result/presentation callbacks finish.  That can
+        // move the fielder out of SHOOT_TO_SCORE / MEGA_STRIKE while the native
+        // strike is still active.  Keep this desire alive until FinishMegaStrike
+        // publishes its result; otherwise the ouriço discharge phases never run.
+        if (g_pGame->mpMegaStrikeShooter == m_pFielder
+            || g_pGame->mbCaptainShotToScoreOn)
+        {
+            mSonicPhase = 6;
+            mSonicPhaseTime = 0.0f;
+            return;
+        }
+
+        *update = 1;
+        return;
+    }
+
+    if (mSonicPhase == 6)
+    {
+        unsigned int hits = 0;
+        if (!ConsumeSonicMegaStrikeResult(m_pFielder, &hits))
+        {
+            // The native goalie/presentation handoff owns completion. If it has
+            // already cleared MegaStrike gameplay without delivering its result,
+            // finish safely with no hits instead of waiting here forever.
+            if (g_pGame->mbCaptainShotToScoreOn
+                || g_pGame->mpMegaStrikeShooter == m_pFielder)
+            {
+                // Keep one monotonic timeout across both native handoff flags.
+                // The previous code reset this timer every frame while the
+                // gameplay flag was set, making the discharge unreachable.
+                mSonicPhaseTime += dt;
+                if (mSonicPhaseTime < 20.0f)
+                {
+                    return;
+                }
+            }
+            hits = 0;
+        }
+
+        mSonicPendingHits = nlMin(hits, 4U);
+        mSonicNextTargetIndex = 0;
+        mSonicPhase = 5;
+        mSonicPhaseTime = 0.0f;
+        mSonicFlightOriginZ = m_pFielder->m_DetChar.m_v3Position.z;
+        m_pFielder->SetAction(ACTION_SUPER_POWER);
+        // Use ouriço's mapped ANIM_SUPER pose for energy absorption, not a kick windup.
+        m_pFielder->SetAnimState(0x68, true, 0.15f, false, false);
+        m_pFielder->InitMovementFromAnim(0, gSuperPowerZeroVector, 0.15f, false);
+        EmitSonicCharge(m_pFielder);
+        return;
+    }
+
+    if (mSonicPhase == 5)
+    {
+        mSonicPhaseTime += dt;
+        float fRise = mSonicPhaseTime / 0.35f;
+        if (fRise > 1.0f) fRise = 1.0f;
+        nlVector3 position = m_pFielder->m_DetChar.m_v3Position;
+        position.z = mSonicFlightOriginZ + 1.8f * fRise;
+        m_pFielder->SetPosition(position);
+        if (mSonicPhaseTime >= 0.35f)
+        {
+            // ANIM_SUPER maps to ouriço's `super` clip (GLOBALAnimProperties index 104).
+            m_pFielder->SetAnimState(0x68, true, 0.15f, false, false);
+            EmitSonicDischarge(m_pFielder);
+            mSonicPhase = 7;
+            mSonicPhaseTime = 0.0f;
+        }
+        return;
+    }
+
+    if (mSonicPhase == 7)
+    {
+        if (mSonicPendingHits == 0 || mSonicNextTargetIndex >= 4)
+        {
+            mSonicPhase = 8;
+            mSonicPhaseTime = 0.0f;
+            return;
+        }
+
+        mSonicPhaseTime += dt;
+        if (mSonicPhaseTime >= 0.2f)
+        {
+            mSonicPhaseTime = 0.0f;
+            cTeam* opponents = m_pFielder->m_pTeam->GetOtherTeam();
+            while (mSonicNextTargetIndex < 4)
+            {
+                cFielder* target = opponents->GetFielder(mSonicNextTargetIndex++);
+                if (target != 0 && !target->IsInvincible() && !target->IsShattered())
+                {
+                    EmitSonicHit(m_pFielder, target);
+                    SetFielderFrozenState(target, DesireFrozen::FROZEN_SHATTERED,
+                        3.0f);
+                    PlaySound(16, 0x5FCB9348, 0, 0);
+                    --mSonicPendingHits;
+                    break;
+                }
+            }
+        }
+        return;
+    }
+
+    if (mSonicPhase == 8)
+    {
+        mSonicPhaseTime += dt;
+        float fFall = mSonicPhaseTime / 0.25f;
+        if (fFall > 1.0f) fFall = 1.0f;
+        nlVector3 position = m_pFielder->m_DetChar.m_v3Position;
+        position.z = mSonicFlightOriginZ + 1.8f * (1.0f - fFall);
+        m_pFielder->SetPosition(position);
+        if (fFall >= 1.0f)
+        {
+            position.z = mSonicFlightOriginZ;
+            m_pFielder->SetPosition(position);
+            // EndAction only returns to ACTION_NEED_ACTION and leaves the
+            // ANIM_SUPER pose active. Transition to the normal running action
+            // so the player and the match resume after the ouriço discharge.
+            m_pFielder->StartRunning();
+            *update = 1;
+        }
+        return;
+    }
+
+    *update = 1;
 }
 
 void DesireSuperPower::UpdateMario(DesireUpdate* update, float fDeltaT)

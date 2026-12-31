@@ -5,6 +5,10 @@
 #include "Game/DB/BasicGameInfo.h"
 
 class TLTextInstance;
+class TLSlide;
+class FETextureResource;
+FETextureResource* GetSonicPortraitResource(bool profile = false);
+void SetSonicNameInSlide(TLSlide* slide);
 class TLComponentInstance;
 class FEPointerButton;
 class FEModelHandle;

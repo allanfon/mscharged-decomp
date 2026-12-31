@@ -8,20 +8,20 @@
 
 enum
 {
-    NUM_CHARACTERS = 32,
+    NUM_CHARACTERS = 34,
 };
 
 static CharacterValuePair kGoalieValues = { 1.5f, 2.0f };
 
 static CharacterInfo sCharacterInfo[NUM_CHARACTERS + 1] = {
     { 0, "mario", "NAME_MARIO", 2, TEAM_MARIO, POWER_UP_MARIO, SK_INVALID, 7, 7, 1, 0, 0,
-      { 0.25f, 1.0f }, 0.6f, 0.6f, 0.6f, 0.6f, PLAYSTYLE_BALANCED, 0x00000001, 1, 0x00ED0012, 0x00000000 },
+      { 0.25f, 1.0f }, 0.7f, 0.7f, 0.7f, 0.7f, PLAYSTYLE_BALANCED, 0x00000001, 1, 0x00ED0012, 0x00000000 },
     { 1, "bowser", "NAME_BOWSER", 2, TEAM_BOWSER, POWER_UP_BOWSER, SK_INVALID, 1, 0, 1, 0, 2,
-      { 0.25f, 1.4f }, 0.25f, 0.95f, 0.25f, 0.95f, PLAYSTYLE_POWER, 0x00000001, 7, 0x00E6431A, 0x00FFF100 },
+      { 0.25f, 1.4f }, 0.25f, 0.95f, 0.5f, 0.95f, PLAYSTYLE_POWER, 0x00000001, 7, 0x00E6431A, 0x00FFF100 },
     { 2, "daisy", "NAME_DAISY", 2, TEAM_DAISY, POWER_UP_DAISY, SK_INVALID, 3, 3, 1, 0, 1,
-      { 0.25f, 1.0f }, 0.95f, 0.25f, 0.25f, 0.95f, PLAYSTYLE_DEFENSIVE, 0x00000011, 13, 0x00DD6B08, 0x0059C6A7 },
+      { 0.25f, 1.0f }, 0.95f, 0.25f, 0.7f, 0.6f, PLAYSTYLE_PLAYMAKER, 0x00000011, 13, 0x00DD6B08, 0x0059C6A7 },
     { 3, "donkeykong", "NAME_DK", 2, TEAM_DONKEYKONG, POWER_UP_DONKEYKONG, SK_INVALID, 5, 5, 1, 0, 2,
-      { 0.25f, 1.4f }, 0.25f, 0.95f, 0.25f, 0.95f, PLAYSTYLE_POWER, 0x00000010, 6, 0x00E9C435, 0x008B00CF },
+      { 0.25f, 1.4f }, 0.95f, 0.95f, 0.25f, 0.25f, PLAYSTYLE_POWER, 0x00000010, 6, 0x00E9C435, 0x008B00CF },
     { 4, "luigi", "NAME_LUIGI", 2, TEAM_LUIGI, POWER_UP_LUIGI, SK_INVALID, 6, 6, 1, 0, 0,
       { 0.25f, 1.0f }, 0.6f, 0.6f, 0.6f, 0.6f, PLAYSTYLE_BALANCED, 0x00000002, 2, 0x002B7117, 0x00000000 },
     { 5, "peach", "NAME_PEACH", 2, TEAM_PEACH, POWER_UP_PEACH, SK_INVALID, 8, 8, 1, 0, 1,
@@ -29,13 +29,13 @@ static CharacterInfo sCharacterInfo[NUM_CHARACTERS + 1] = {
     { 6, "waluigi", "NAME_WALUIGI", 2, TEAM_WALUIGI, POWER_UP_WALUIGI, SK_INVALID, 9, 9, 1, 0, 1,
       { 0.4f, 1.0f }, 0.95f, 0.25f, 0.25f, 0.95f, PLAYSTYLE_DEFENSIVE, 0x00000008, 4, 0x00501592, 0x00000000 },
     { 7, "wario", "NAME_WARIO", 2, TEAM_WARIO, POWER_UP_WARIO, SK_INVALID, 10, 10, 1, 0, 0,
-      { 0.25f, 1.25f }, 0.25f, 0.95f, 0.95f, 0.25f, PLAYSTYLE_OFFENSIVE, 0x00000010, 3, 0x00FFCB05, 0x00000000 },
+      { 0.25f, 1.25f }, 0.25f, 0.95f, 0.7f, 0.6f, PLAYSTYLE_OFFENSIVE, 0x00000010, 3, 0x00FFCB05, 0x00000000 },
     { 8, "yoshi", "NAME_YOSHI", 2, TEAM_YOSHI, POWER_UP_YOSHI, SK_INVALID, 11, 11, 1, 0, 0,
-      { 0.25f, 1.0f }, 0.6f, 0.6f, 0.6f, 0.6f, PLAYSTYLE_BALANCED, 0x00000002, 9, 0x0034A631, 0x00F75D05 },
+      { 0.25f, 1.0f }, 0.6f, 0.4f, 0.95f, 0.6f, PLAYSTYLE_PLAYMAKER, 0x00000002, 9, 0x0034A631, 0x00F75D05 },
     { 9, "bowserjr", "NAME_BOWSERJR", 2, TEAM_BOWSERJR, POWER_UP_BOWSERJR, SK_INVALID, 2, 1, 1, 0, 0,
-      { 0.25f, 1.0f }, 0.25f, 0.95f, 0.95f, 0.25f, PLAYSTYLE_OFFENSIVE, 0x00000001, 10, 0x00E6431A, 0x00FFF100 },
+      { 0.25f, 1.0f }, 0.25f, 0.6f, 0.95f, 0.7f, PLAYSTYLE_OFFENSIVE, 0x00000001, 10, 0x00E6431A, 0x00FFF100 },
     { 10, "diddykong", "NAME_DIDDYKONG", 2, TEAM_DIDDYKONG, POWER_UP_DIDDYKONG, SK_INVALID, 4, 4, 1, 0, 0,
-      { 0.25f, 1.0f }, 0.95f, 0.25f, 0.95f, 0.25f, PLAYSTYLE_PLAYMAKER, 0x00000011, 14, 0x00FFA800, 0x009000D5 },
+      { 0.25f, 1.0f }, 0.95f, 0.4f, 0.7f, 0.5f, PLAYSTYLE_PLAYMAKER, 0x00000011, 14, 0x00FFA800, 0x009000D5 },
     { 11, "petey", "NAME_PETEY", 2, TEAM_PETEY, POWER_UP_PETEY, SK_INVALID, 21, 12, 1, 0, 2,
       { 0.75f, 1.4f }, 0.25f, 0.95f, 0.25f, 0.95f, PLAYSTYLE_POWER, 0x00000001, 12, 0x00E6431A, 0x00FFF100 },
     { 12, "birdo", "NAME_BIRDO", 2, TEAM_INVALID, POWER_UP_NONE, SK_BIRDO, 20, 18, 1, 0, 0,
@@ -77,6 +77,10 @@ static CharacterInfo sCharacterInfo[NUM_CHARACTERS + 1] = {
     { 30, "diddykonggoalie", "NAME_DIDDYKONG", 3, TEAM_INVALID, POWER_UP_NONE, SK_INVALID, 13, -1, 0, 0, 0,
       kGoalieValues, 0.0f, 0.0f, 0.0f, 0.0f, PLAYSTYLE_DEFENSIVE, 0x00000000, 0, 0x00000000, 0x00000000 },
     { 31, "peteygoalie", "NAME_UNKNOWN", 3, TEAM_INVALID, POWER_UP_NONE, SK_INVALID, 13, -1, 0, 0, 0,
+      kGoalieValues, 0.0f, 0.0f, 0.0f, 0.0f, PLAYSTYLE_DEFENSIVE, 0x00000000, 0, 0x00000000, 0x00000000 },
+    { 32, "sonic", "NAME_SONIC", 2, TEAM_SONIC, POWER_UP_MARIO, SK_INVALID, 7, 7, 1, 0, 0,
+      { 0.25f, 1.0f }, 0.95f, 0.8f, 0.5f, 0.8f, PLAYSTYLE_DEFENSIVE, 0x00000100, 3, 0x00103FD0, 0x00000000 },
+    { 33, "sonicgoalie", "NAME_SONIC", 3, TEAM_INVALID, POWER_UP_NONE, SK_INVALID, 13, -1, 0, 0, 0,
       kGoalieValues, 0.0f, 0.0f, 0.0f, 0.0f, PLAYSTYLE_DEFENSIVE, 0x00000000, 0, 0x00000000, 0x00000000 },
     { -1, "INVALID", "OFF", 0, TEAM_INVALID, POWER_UP_NONE, SK_INVALID, 0, -1, 0, 0, 0,
       { 0.0f, 0.0f }, 0.0f, 0.0f, 0.0f, 0.0f, PLAYSTYLE_DEFENSIVE, 0x00000000, 0, 0x00000000, 0x00000000 },
@@ -166,6 +170,14 @@ int GetCharacterIndexFromSidekick(int sidekick)
 
 int GetCharacterIndexFromName(const char* name)
 {
+    // ouriço shares Mario's resource template but has a separate character ID.
+    if (nlStrICmp(name, "sonic") == 0) {
+        return 32;
+    }
+    if (nlStrICmp(name, "sonicgoalie") == 0) {
+        return 33;
+    }
+
     for (int i = 0; i < NUM_CHARACTERS; i++) {
         if (nlStrICmp(sCharacterInfo[i].mName, name) == 0) {
             return sCharacterInfo[i].mIndex;
@@ -202,6 +214,8 @@ int GetGoalieCharacterIndex(const CharacterInfo& character)
         return 30;
     case 11:
         return 31;
+    case 32:
+        return 33;
     default:
         return -1;
     }
@@ -251,4 +265,13 @@ bool CaptainsNeedAlternateColour(int captain, int opponentCaptain)
     }
 
     return false;
+}
+
+const char* GetUICaptainName(const CharacterInfo& info)
+{
+    // A interface nao tem imagens/slides do ouriço: usa os do Mario.
+    if (info.mCaptainId == TEAM_SONIC) {
+        return "mario";
+    }
+    return info.mName;
 }

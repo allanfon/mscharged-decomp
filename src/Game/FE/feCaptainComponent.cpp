@@ -62,7 +62,7 @@ void FECaptainComponent::Initialize(TLComponentInstance* component, int side)
         team = GameInfoManager::Instance()->GetTeam((short)side);
     }
     char name[16];
-    nlSNPrintf(name, sizeof(name), "%s", GetCharacterInfo(GetCharacterIndexFromCaptain(team)).mName);
+    nlSNPrintf(name, sizeof(name), "%s", GetUICaptainName(GetCharacterInfo(GetCharacterIndexFromCaptain(team))));
     logos->SetActiveSlide(name, true, false);
     TLInstance* background = FEFinder<TLInstance, 1>::Find<>(mPositions->GetActiveSlide(), "positions", "white_8x8");
     ApplyTeamColour(background, team, 180);
@@ -216,7 +216,7 @@ TLImageInstance* FECaptainComponent::FindSidekickImage(int sidekick, int captain
     const CharacterInfo& sidekickInfo = GetCharacterInfo(GetCharacterIndexFromSidekick(sidekick));
     const CharacterInfo& captainInfo = GetCharacterInfo(GetCharacterIndexFromCaptain(captain));
     char name[64];
-    nlSNPrintf(name, sizeof(name), "position_%s_%s", sidekickInfo.mName, captainInfo.mName);
+    nlSNPrintf(name, sizeof(name), "position_%s_%s", sidekickInfo.mName, GetUICaptainName(captainInfo));
     return FEFinder<TLImageInstance, TLAT_IMAGE>::Find(presentation, "art", "Layer", name);
 }
 
@@ -253,12 +253,12 @@ TLImageInstance* FECaptainComponent::FindCaptainImage(int captain, bool left)
     char name[64];
     if (!left)
     {
-        nlSNPrintf(name, sizeof(name), "%s_right", captainInfo.mName);
+        nlSNPrintf(name, sizeof(name), "%s_right", GetUICaptainName(captainInfo));
         source = FEFinder<TLImageInstance, TLAT_IMAGE>::Find(presentation, "art", "Layer", name);
     }
     if (source == 0)
     {
-        nlSNPrintf(name, sizeof(name), "positions_%s", captainInfo.mName);
+        nlSNPrintf(name, sizeof(name), "positions_%s", GetUICaptainName(captainInfo));
         source = FEFinder<TLImageInstance, TLAT_IMAGE>::FindOrDefault(presentation, "art", "Layer", name);
     }
     return source;
@@ -266,6 +266,12 @@ TLImageInstance* FECaptainComponent::FindCaptainImage(int captain, bool left)
 
 static inline void SetCaptainImage(const FECaptainComponent* component, TLImageInstance* image, int captain)
 {
+    if (image != 0 && captain == TEAM_SONIC)
+    {
+        FETextureResource* portrait = GetSonicPortraitResource();
+        if (portrait != 0) image->SetTextureResource(portrait);
+        return;
+    }
     if (image != 0 && captain != -1)
     {
         bool left = component->mSide == 0;

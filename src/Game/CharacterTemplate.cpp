@@ -20,7 +20,7 @@
 SebringAnimTagScriptInterpreter* g_pAnimScriptInterp;
 cCharacter* g_pCurrentlyUpdatingCharacter;
 cCharacter* g_pCharacters[10];
-static tCharacterTemplate* g_aCharacterTemplates[20];
+static tCharacterTemplate* g_aCharacterTemplates[34];
 static tCharacterTemplate* g_GoalieTemplate;
 
 static tCharacterTemplateInfo g_aCharacterTemplateInfo[20] = {
@@ -526,6 +526,33 @@ static tCharacterTemplateInfo g_aCharacterTemplateInfo[20] = {
     },
 };
 
+// MOD: ficha do ouriço (13o capitao)
+static tCharacterTemplateInfo g_SonicTemplateInfo = {
+        SONIC,
+        "art/characters/sonic/sonic.rlg",
+        "art/characters/sonic/sonic_shock.rlg",
+        NULL,
+        "art/characters/sonic/sonic_shadow.rlg",
+        "art/characters/sonic/sonic.rlt",
+        "art/characters/sonic/sonic_alt.rlt",
+        "art/animation/sonic.trg",
+        CharacterAnimTriggerCallback,
+        "art/animation/sonic.shier",
+        "mario",
+        GLOBALAnimProperties,
+        130,
+        "art/animation/sonic.sanim.zlib",
+        "art/animation/sonicfe.sanim",
+        "mario",
+        "art/animation/sonic.cph",
+        "/ini/characters/sonic.ini",
+        "/Game/Gameplay/ini/chars/Sonic",
+        "/ini/characters/supersonic.ini",
+        "/Game/Gameplay/ini/chars/SuperSonic",
+        "art/animation/sonic/animretarget/sonic.bin",
+        0
+    };
+
 static tCharacterTemplateInfo g_GoalieTemplateInfo = {
     (eCharacterClass)20,
     "art/characters/mariogoalie/mariogoalie.rlg",
@@ -552,7 +579,7 @@ static tCharacterTemplateInfo g_GoalieTemplateInfo = {
     0
 };
 
-static tGoalieTemplateInfo g_GoalieTextureInfo[12] = {
+static tGoalieTemplateInfo g_GoalieTextureInfo[14] = {
     { "mariogoalie", "art/characters/mariogoalie/mariogoalie.rlt", "art/characters/mariogoalie_alt/mariogoalie_alt.rlt", 0 },
     { "bowsergoalie", "art/characters/bowsergoalie/bowsergoalie.rlt", "art/characters/bowsergoalie_alt/bowsergoalie_alt.rlt", 0 },
     { "daisygoalie", "art/characters/daisygoalie/daisygoalie.rlt", "art/characters/daisygoalie_alt/daisygoalie_alt.rlt", 0 },
@@ -565,6 +592,8 @@ static tGoalieTemplateInfo g_GoalieTextureInfo[12] = {
     { "bowserjrgoalie", "art/characters/bowserjrgoalie/bowserjrgoalie.rlt", "art/characters/bowserjrgoalie_alt/bowserjrgoalie_alt.rlt", 0 },
     { "diddykonggoalie", "art/characters/diddykonggoalie/diddykonggoalie.rlt", "art/characters/diddykonggoalie_alt/diddykonggoalie_alt.rlt", 0 },
     { "peteygoalie", "art/characters/peteygoalie/peteygoalie.rlt", "art/characters/peteygoalie_alt/peteygoalie_alt.rlt", 0 },
+    { "mariogoalie", "art/characters/mariogoalie/mariogoalie.rlt", "art/characters/mariogoalie_alt/mariogoalie_alt.rlt", 0 },
+    { "sonicgoalie", "art/characters/sonicgoalie/sonicgoalie.rlt", "art/characters/sonicgoalie_alt/sonicgoalie_alt.rlt", 0 },
 };
 
 SebringAnimTagScriptInterpreter* GetAnimScriptInterpreter()
@@ -588,7 +617,7 @@ tCharacterTemplate* GetCharacterTemplate(int nIndex, bool* pbCreated)
 {
     *pbCreated = false;
 
-    if (nIndex < 20)
+    if (nIndex < 20 || nIndex == 32)
     {
         if (g_aCharacterTemplates[nIndex] == NULL)
         {
@@ -614,13 +643,17 @@ tCharacterTemplateInfo* GetCharacterTemplateInfo(eCharacterClass cc)
     {
         return &g_aCharacterTemplateInfo[cc];
     }
+    if (cc == 32)
+    {
+        return &g_SonicTemplateInfo;
+    }
     return &g_GoalieTemplateInfo;
 }
 
 cAnimInventory* FindDuplicateAnimInventory(
     int nCurIndex, unsigned long uHashID)
 {
-    for (int index = 0; index < 20; index++)
+    for (int index = 0; index < 34; index++)
     {
         if (index == nCurIndex)
             continue;
@@ -681,7 +714,7 @@ void DestroyCharacters()
         g_pCharacters[i] = NULL;
     }
 
-    for (i = 0; i < 20; i++)
+    for (i = 0; i < 34; i++)
     {
         if (g_aCharacterTemplates[i] != NULL)
         {
@@ -732,7 +765,7 @@ void DestroyCharacters()
         g_GoalieTemplate = NULL;
     }
 
-    for (i = 0; i < 12; i++)
+    for (i = 0; i < 14; i++)
     {
         g_GoalieTextureInfo[i].bTexturesLoaded = 0;
     }
@@ -740,6 +773,7 @@ void DestroyCharacters()
     {
         g_aCharacterTemplateInfo[i].bTexturesLoaded = 0;
     }
+    g_SonicTemplateInfo.bTexturesLoaded = 0;
 
     AnimTriggerCallbackInfo::m_AnimTriggerCallbackInfoSlotPool.FreeBlocks();
 }

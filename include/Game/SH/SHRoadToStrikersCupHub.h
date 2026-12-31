@@ -25,6 +25,7 @@ public:
         ButtonSchedule = 1,
         ButtonCupStats = 2,
         ButtonRules = 3,
+        ButtonChangeSidekicks = 4,
     };
 
     RoadToStrikersCupHubScene();

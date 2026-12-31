@@ -3,6 +3,7 @@
 
 #include "Game/BaseGameSceneManager.h"
 #include "Game/FE/feBackButton.h"
+#include "Game/FE/feTextureResource.h"
 #include "Game/FE/feCharacterPDAComponent.h"
 #include "Game/FE/fePointerButton.h"
 
@@ -82,7 +83,7 @@ public:
     /* 0x004E */ bool mInputSuppressed;
     /* 0x004F */ u8 mPadding4F;
     /* 0x0050 */ FETextureResource* mCaptainTextures[12][2];
-    /* 0x00B0 */ FEPointerButton mCaptainButtons[12];
+    /* 0x00B0 */ FEPointerButton mCaptainButtons[13];
     /* 0x0920 */ FEPointerButton mSelectButtons[2];
     /* 0x0A88 */ FEPointerButton mReadyButtons[2];
     /* 0x0BF0 */ FEPointerButton mDoneButton;
@@ -103,6 +104,9 @@ public:
     /* 0x137C */ bool mDraftExitDone;
     /* 0x137D */ u8 mPadding137D[3];
     /* 0x1380 */ int mScenePhase;
+    TLInstance* mSonicParent;
+    TLImageInstance* mSonicImage;
+    FETextureResource mSonicTextures[2];
 }; // size 0x1384
 
 bool IsLocalDraftPad(int pad);

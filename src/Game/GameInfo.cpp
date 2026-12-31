@@ -20,7 +20,7 @@
 
 #include <string.h>
 
-static const int kDefaultRules[12][3] = {
+static const int kDefaultRules[13][3] = {
     { 1, 1, 7 },
     { 4, 5, 5 },
     { 6, 1, 5 },
@@ -33,6 +33,7 @@ static const int kDefaultRules[12][3] = {
     { 5, 1, 2 },
     { 6, 2, 6 },
     { 6, 0, 0 },
+    { 1, 1, 7 },
 };
 
 GameInfoManager* GameInfoManager::sThis;
@@ -103,7 +104,7 @@ GameInfoManager::GameInfoManager()
     mMode1Settings.GameTime = 0xB4;
     sThis = this;
 
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 13; i++) {
         mRulesTable[i].mValues[0] = (eSidekickID)kDefaultRules[i][0];
         mRulesTable[i].mValues[1] = (eSidekickID)kDefaultRules[i][1];
         mRulesTable[i].mValues[2] = (eSidekickID)kDefaultRules[i][2];

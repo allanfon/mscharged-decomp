@@ -2995,6 +2995,9 @@ void cFielder::InitActionMegaStrikeMeter(bool bParam)
 
     m_nMegaStrikeResultState = MEGA_RESULT_NONE;
 
+    // Only the explicitly armed ouriço power may bypass the end-game/near-goal redirect.
+    // Ball possession remains mandatory for every MegaStrike meter.
+    bool bSonicPowerStrike = IsSonicPowerStrike(this);
     if (m_pBall == 0)
     {
         m_pHeadTrack->m_bTrackOOI = true;
@@ -3030,7 +3033,7 @@ void cFielder::InitActionMegaStrikeMeter(bool bParam)
         }
     }
 
-    if (g_pGame->m_eGameState == GS_END_GAME || bNearGoal)
+    if (!bSonicPowerStrike && (g_pGame->m_eGameState == GS_END_GAME || bNearGoal))
     {
         KillWindup("ball_sts_windup");
         InitActionShot(false, false);

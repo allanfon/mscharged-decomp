@@ -176,5 +176,5 @@ const char* MatchSummary::GetCaptainTextureName(int team)
         "captain_petey_s",
     };
     const char* const* pNames = CAPTAIN_TEXTURES;
-    return pNames[team];
+    return pNames[team == 12 ? 0 : team];
 }

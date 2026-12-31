@@ -28,6 +28,8 @@ FECharacterPDAComponent::FECharacterPDAComponent()
     , mPositions(0)
     , mJoinPrompt(0)
     , m_pad290(2)
+    , mSonicPortraitImage(0)
+    , mOriginalPortraitTexture(0)
     , mSelectedCaptain(-1)
     , mDisplayMode(CHARACTER_PDA_HIDDEN)
 {
@@ -261,8 +263,37 @@ void FECharacterPDAComponent::StepAttributeBar(FETimer* timer, FEAttributeBar* c
 
 static void StartAttributeAnimation(FECharacterPDAComponent* owner, FEAttributeBar* component, float value);
 
+static TLImageInstance* FindPortraitImage(TLInstance* instance)
+{
+    if (instance == 0) return 0;
+    if (instance->m_type == TLAT_IMAGE) return static_cast<TLImageInstance*>(instance);
+    if (instance->m_type == TLAT_COMPONENT)
+    {
+        TLSlide* slide = static_cast<TLComponentInstance*>(instance)->GetActiveSlide();
+        if (slide != 0 && slide->pChildren != 0)
+        {
+            TLInstance* last = slide->pChildren;
+            TLInstance* child = last->m_next;
+            for (;;)
+            {
+                TLImageInstance* found = FindPortraitImage(child);
+                if (found != 0) return found;
+                if (child == last) break;
+                child = child->m_next;
+            }
+        }
+    }
+    return 0;
+}
+
 void FECharacterPDAComponent::SetCaptainInfo(int captain, int, unsigned long flag)
 {
+    if (captain != TEAM_SONIC && mSonicPortraitImage != 0)
+    {
+        mSonicPortraitImage->m_pTextureResource = mOriginalPortraitTexture;
+        mSonicPortraitImage = 0;
+        mOriginalPortraitTexture = 0;
+    }
     if (captain == -1)
     {
         mSelectedCaptain = captain;
@@ -338,6 +369,30 @@ void FECharacterPDAComponent::SetCaptainInfo(int captain, int, unsigned long fla
     }
     TLComponentInstance* names = FEFinder<TLComponentInstance, 4>::FindOrDefault(mCaptainAttributes->GetActiveSlide(), "attributes_captains", "names");
     names->SetActiveSlide(GetTeamName((eTeamID)captain), false, false);
+    if (captain == TEAM_SONIC)
+    {
+        SetSonicNameInSlide(names->GetActiveSlide());
+        TLComponentInstance* portrait = FEFinder<TLComponentInstance, 4>::FindOrDefault(
+            mCaptainAttributes->GetActiveSlide(), "attributes_captains", "captains_pda");
+        if (portrait != 0)
+        {
+            TLInstance* instance = FEFinder<TLInstance, TLAT_UNKNOWN>::Find(
+                portrait->GetActiveSlide(), "attributes_mario");
+            FETextureResource* texture = GetSonicPortraitResource(true);
+            TLImageInstance* image = FindPortraitImage(instance);
+            if (image != 0 && texture != 0)
+            {
+                if (mSonicPortraitImage != image)
+                {
+                    if (mSonicPortraitImage != 0)
+                        mSonicPortraitImage->m_pTextureResource = mOriginalPortraitTexture;
+                    mSonicPortraitImage = image;
+                    mOriginalPortraitTexture = image->m_pTextureResource;
+                }
+                image->SetTextureResource(texture);
+            }
+        }
+    }
 }
 
 static void StartAttributeAnimation(FECharacterPDAComponent* owner, FEAttributeBar* component, float value)

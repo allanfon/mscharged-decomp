@@ -187,6 +187,8 @@ public:
     void IncreaseRoundNumber();
     void SetUserSelectedCupTeam(int team);
     void SetUserSelectedCupSidekicks(CupSidekicks sidekicks);
+    void ChangeUserSidekicks(CupSidekicks sidekicks);
+    void RestartKnockoutPhase();
     CupSidekicks GetUserSelectedCupSidekicks() const { return mCurrentCup->mUserSelectedSidekick; }
     CupSidekicks GetPendingCupSidekicks() const
     {

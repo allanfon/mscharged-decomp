@@ -95,6 +95,8 @@ MegaBallIndicator* GetMegaBallTargetIndicator(unsigned int index);
 MegaBallIndicator* CreateMegaBallCatchIndicator(
     float x, float y, float scale, float angle);
 MegaBallIndicator* GetMegaBallCatchIndicator(unsigned int index);
+void SetSonicMegaStrikeVisuals(bool active);
+void NotifySonicCrystalCaught();
 void SetMegaBallIndicatorTextures(
     unsigned int pointerTexture, unsigned int catchTexture);
 void ActivateMegaBallPointer(

@@ -2,6 +2,7 @@
 #include "Game/FE/feImpostorCharacter.h"
 #include "Game/FE/feModelManager.h"
 #include <assert.h>
+#include <string.h>
 #include "Game/CharacterTemplate.h"
 #include "Game/DB/CharacterInfo.h"
 #include "Game/DB/GameProgress.h"
@@ -62,6 +63,12 @@ static FEImpostorDimensions sFEImpostorDimensions[12] = {
     { -0.5f, 3.0f, 3.0f, 256, 256 },
     { -0.5f, 3.0f, 3.0f, 384, 256 },
 };
+
+// MOD: classes alem de 11 (por exemplo o ouriço, cc = 32) usam as dimensoes do Mario
+static inline int FEImpostorIndex(int cc)
+{
+    return cc >= 12 ? 0 : cc;
+}
 
 static float sFEImpostorTintRed = 0.35f;
 static float sFEImpostorTintGreen = 0.4f;
@@ -507,13 +514,16 @@ void FEImpostorModel::Update(float dt)
             float z = radius * nlSin(RadToAng16(angle));
             x = mPosition.x + x;
             nlVec3Set(position, x, mPosition.y,
-                mPosition.z + z + sFEImpostorDimensions[mModelData->cc].mOffsetZ);
+                mPosition.z + z + sFEImpostorDimensions[FEImpostorIndex(mModelData->cc)].mOffsetZ);
         }
         else
         {
             position = mPosition;
-            position.z += sFEImpostorDimensions[mModelData->cc].mOffsetZ;
+            position.z += sFEImpostorDimensions[FEImpostorIndex(mModelData->cc)].mOffsetZ;
         }
+        // ouriço's model origin sits lower in the selection hologram.
+        if (mModelData->cc == SONIC)
+            position.z += 1.0f;
         Impostor* impostor = mImpostors[i];
         nlVec3Set(impostor->mPosition, position.x, position.y, position.z);
     }
@@ -711,8 +721,8 @@ void FEModelManager::FinishLoadModel(FEModelHandle* handle)
 
         ImpostorCharacterParams params;
         int character = handle->mModel->mModelData->cc;
-        params.mWidth = sFEImpostorDimensions[character].mTextureWidth;
-        params.mHeight = sFEImpostorDimensions[character].mTextureHeight;
+        params.mWidth = sFEImpostorDimensions[FEImpostorIndex(character)].mTextureWidth;
+        params.mHeight = sFEImpostorDimensions[FEImpostorIndex(character)].mTextureHeight;
         params.mUseAdditiveBlend = 1;
         params.mUseIntensityAlpha = 0;
         params.mBaseAngle = 0xc000;
@@ -722,15 +732,15 @@ void FEModelManager::FinishLoadModel(FEModelHandle* handle)
             modelType = CupManager::s_pInstance->GetCurrentMode() == -1 ? FE_IMPOSTOR_INITIAL_CUP : FE_IMPOSTOR_CUP;
         }
         impostorModel->mCharacter = new (8, false) FEImpostorCharacter(
-            characterInfo.mName, impostorModel->mModel,
+            characterInfo.mCaptainId == TEAM_SONIC ? "sonic" : characterInfo.mName, impostorModel->mModel,
             (void*)handle->mDefaultAnimation, 30, handle->mMirror,
             handle->mUseAlternateTextures, &params, modelType);
         for (int i = 0; i < 6; ++i)
         {
             int slot;
             impostorModel->mImpostors[i] = ImpostorManager::GetInstance()->AllocImpostor(&slot);
-            int width = sFEImpostorDimensions[impostorModel->mModelData->cc].mWidth;
-            int height = sFEImpostorDimensions[impostorModel->mModelData->cc].mHeight;
+            int width = sFEImpostorDimensions[FEImpostorIndex(impostorModel->mModelData->cc)].mWidth;
+            int height = sFEImpostorDimensions[FEImpostorIndex(impostorModel->mModelData->cc)].mHeight;
             impostorModel->mImpostors[i]->Set(impostorModel->mCharacter,
                 handle->mPosition, width, height, 0xc000);
         }
@@ -1065,15 +1075,14 @@ void FEImpostorCharacter::SetScale(float scale)
 
 float FEImpostorCharacter::GetScale()
 {
+    float scale;
     switch (mModelType)
     {
-    case FE_IMPOSTOR_INITIAL_CUP:
-        return mfScaleInitialCup;
-    case FE_IMPOSTOR_CUP:
-        return mfScaleCup;
-    default:
-        return ImpostorCharacter::GetScale();
+    case FE_IMPOSTOR_INITIAL_CUP: scale = mfScaleInitialCup; break;
+    case FE_IMPOSTOR_CUP: scale = mfScaleCup; break;
+    default: scale = ImpostorCharacter::GetScale(); break;
     }
+    return mName != 0 && strcmp(mName, "sonic") == 0 ? scale * 0.75f : scale;
 }
 
 float FEImpostorCharacter::GetCameraDistance()

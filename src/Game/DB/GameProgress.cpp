@@ -3,7 +3,7 @@
 #include "Game/TweakRegistry.h"
 #include "NL/nlMath.h"
 
-bool gUnlockAll;
+bool gUnlockAll = true;
 
 inline bool ChallengeUnlockRecord::IsUnlocked(int flag) const
 {
@@ -13,12 +13,8 @@ inline bool ChallengeUnlockRecord::IsUnlocked(int flag) const
 
 static inline bool IsUnlockOverrideEnabled(bool includeOnline)
 {
-    if (GetTweakBool("/user/media_build", false))
-    {
-        return false;
-    }
-    return gUnlockAll || GetTweakBool("/user/unlock_all", false)
-        || (includeOnline && GameInfoManager::Instance()->IsOnline());
+    // MOD: todo o conteudo liberado (personagens, estadios e codigos)
+    return true;
 }
 
 bool GetUnlockAll()

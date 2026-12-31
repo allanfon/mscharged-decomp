@@ -5,6 +5,7 @@
 #include "Game/CharacterTemplate.h"
 #include "Game/Drawable/DrawableCharacter.h"
 #include "Game/Drawable/DrawableModel.h"
+#include "Game/Game.h"
 #include "Game/RenderSnapshot.h"
 #include "Game/Render/Presentation.h"
 #include "NL/nlTask.h"
@@ -132,7 +133,11 @@ void DrawableBall::Render() const
             trail->m_uObjectFlags &= ~1;
         }
 
-        if (mTrail[i].visible)
+        // ouriço's MegaStrike targets are represented by the crystal HUD/pointer;
+        // keep the native trail state for catch/result logic but hide its 3D ball.
+        bool bDrawTrail = mTrail[i].visible
+            && !IsSonicPowerStrike(g_pGame->mpMegaStrikeShooter);
+        if (bDrawTrail)
         {
             trail->snapshotScale = scale;
             trail->translation = mTrail[i].position;

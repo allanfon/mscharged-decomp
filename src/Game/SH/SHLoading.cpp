@@ -2,6 +2,7 @@
 #include "Game/HBMManager.h"
 
 #include "Game/SH/SHLoading.h"
+#include "Game/FE/feHelpFuncs_decl.h"
 #include "Game/BaseSceneHandler.inl"
 
 #include "Game/BaseGameSceneManager.h"
@@ -271,6 +272,8 @@ void MatchLoadingScene::SceneCreated()
     TLComponentInstance* awayName = FEFinder<TLComponentInstance, TLAT_COMPONENT>::FindOrDefault(pres, "Layer", "AWAY NAMES");
     homeName->SetActiveSlide(homeCharacter.GetName(), true, false);
     awayName->SetActiveSlide(awayCharacter.GetName(), true, false);
+    if (homeTeam == TEAM_SONIC) SetSonicNameInSlide(homeName->GetActiveSlide());
+    if (awayTeam == TEAM_SONIC) SetSonicNameInSlide(awayName->GetActiveSlide());
 
     mTextInstances[0] = FEFinder<TLTextInstance, TLAT_TEXT>::FindOrDefault(pres, "Layer", "TOP TEXT");
     mTextInstances[1] = FEFinder<TLTextInstance, TLAT_TEXT>::FindOrDefault(pres, "Layer", "BOTTOM TEXT");
@@ -295,10 +298,19 @@ void MatchLoadingScene::SceneCreated()
     else
         versus->SetActiveSlide("Slide1", true, false);
 
-    if (homeTeam != 4)
-        SetTeamLogo(0, homeCharacter);
-    if (awayTeam != 0)
-        SetTeamLogo(1, awayCharacter);
+    const CharacterInfo* characters[2] = { &homeCharacter, &awayCharacter };
+    for (int side = 0; side < 2; ++side)
+    {
+        if (characters[side]->mCaptainId == TEAM_SONIC)
+        {
+            // Use the same stable presentation lookup as the normal logo path.
+            // The VS active-slide lookup can miss these named placeholders and
+            // leave the Luigi fallback texture visible.
+            SetTeamLogo(side, *characters[side]);
+        }
+        else if ((side == 0 && homeTeam != 4) || (side == 1 && awayTeam != 0))
+            SetTeamLogo(side, *characters[side]);
+    }
 }
 
 void MatchLoadingScene::DisplayFriendlyInfo()
@@ -442,10 +454,18 @@ void MatchLoadingScene::SetTeamLogo(int side, CharacterInfo character)
         image = FEFinder<TLImageInstance, TLAT_IMAGE>::Find(mPresentation, "Slide1", "Layer", "logos_TEAM_LUIGI");
     else
         image = FEFinder<TLImageInstance, TLAT_IMAGE>::Find(mPresentation, "Slide1", "Layer", "logos_TEAM_MARIO");
+    if (image == 0)
+        return;
+    if (character.mCaptainId == TEAM_SONIC)
+    {
+        FETextureResource* portrait = GetSonicPortraitResource();
+        if (portrait != 0) image->SetTextureResource(portrait);
+        return;
+    }
     char name[25];
     nlSNPrintf(name, sizeof(name), "logos_TEAM_%s", character.mName);
     TLImageInstance* source = FEFinder<TLImageInstance, TLAT_IMAGE>::Find(mPresentation, "art", "Layer", name);
-    if (source->m_pTextureResource != 0)
+    if (source != 0 && source->m_pTextureResource != 0)
         image->m_pTextureResource = source->m_pTextureResource;
 }
 
