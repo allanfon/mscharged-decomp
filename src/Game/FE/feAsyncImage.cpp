@@ -1,3 +1,4 @@
+#include <revolution/os/OSError_fwd.h>
 #include "Game/FE/feAsyncImage.h"
 
 #include "Game/FE/feResourceManager.h"
@@ -89,7 +90,16 @@ bool AsyncImage::Update(bool autoswap)
     if (mLoadState == LS_READY_TO_LOAD)
     {
         BundleFileDirectoryEntry info;
-        mBundleFile->GetFileInfo(mLoadPath, &info, true);
+        if (!mBundleFile->GetFileInfo(mLoadPath, &info, false) || !info.m_length)
+        {
+            // Keep the existing image and let the scene finish its loading gate.
+            OSReport("[V31] missing UI image: %s\n", mLoadPath);
+            FreeLoadBuffer();
+            mLoadState = LS_IDLE;
+            return true;
+        }
+        if (m_loadBuffer && mTextureSize != info.m_length)
+            FreeLoadBuffer();
 
         if (m_loadBuffer == 0)
         {

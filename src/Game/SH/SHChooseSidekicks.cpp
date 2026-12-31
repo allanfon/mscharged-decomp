@@ -1340,8 +1340,9 @@ void ChooseSidekicksSceneV2::LoadSidekickImages(int firstCaptain, int secondCapt
     TLComponentInstance* secondPda = 0;
     if (secondCaptain != -1)
     {
-        firstAlt = CaptainsNeedAlternateColour(firstCaptain, secondCaptain);
-        secondAlt = CaptainsNeedAlternateColour(secondCaptain, firstCaptain);
+        // sidekicksui.res has standard Mario art only for the Sonic fallback.
+        firstAlt = firstCaptain != TEAM_SONIC && CaptainsNeedAlternateColour(firstCaptain, secondCaptain);
+        secondAlt = secondCaptain != TEAM_SONIC && CaptainsNeedAlternateColour(secondCaptain, firstCaptain);
         TLComponentInstance* right = FEFinder<TLComponentInstance, 4>::Find<TLSlide>(presentation->m_currentSlide, "Layer", "PDA right");
         TLComponentInstance* attributes = FEFinder<TLComponentInstance, 4>::Find<TLSlide>(right->GetActiveSlide(), "attributes_sidekicks");
         secondPda = FEFinder<TLComponentInstance, 4>::Find(attributes, "Slide1", "attributes_sidekicks", "sidekicks_pda");
@@ -1357,9 +1358,9 @@ void ChooseSidekicksSceneV2::LoadSidekickImages(int firstCaptain, int secondCapt
         TLImageInstance* image = FEFinder<TLImageInstance, 2>::Find(presentation, "art", "layer", positionName);
         char positionPath[64];
         if (firstAlt)
-            nlSNPrintf(positionPath, sizeof(positionPath), "fe/sidekick_images/position_%s_%s_alt", sidekick.mName, captain.mName);
+            nlSNPrintf(positionPath, sizeof(positionPath), "fe/sidekick_images/position_%s_%s_alt", sidekick.mName, GetUICaptainName(captain));
         else
-            nlSNPrintf(positionPath, sizeof(positionPath), "fe/sidekick_images/position_%s_%s", sidekick.mName, captain.mName);
+            nlSNPrintf(positionPath, sizeof(positionPath), "fe/sidekick_images/position_%s_%s", sidekick.mName, GetUICaptainName(captain));
         mPositionImages[0][i]->SetImageInstance(image);
         mPositionImages[0][i]->QueueLoad(positionPath, false);
         mPositionsLoaded[0][i] = false;
@@ -1370,9 +1371,9 @@ void ChooseSidekicksSceneV2::LoadSidekickImages(int firstCaptain, int secondCapt
         TLImageInstance* attributeImage = FEFinder<TLImageInstance, 2>::Find(firstPda, sidekick.mName, attributeName);
         char attributePath[64];
         if (firstAlt)
-            nlSNPrintf(attributePath, sizeof(attributePath), "fe/sidekick_images/attributes_%s_%s_alt", sidekick.mName, captain.mName);
+            nlSNPrintf(attributePath, sizeof(attributePath), "fe/sidekick_images/attributes_%s_%s_alt", sidekick.mName, GetUICaptainName(captain));
         else
-            nlSNPrintf(attributePath, sizeof(attributePath), "fe/sidekick_images/attributes_%s_%s", sidekick.mName, captain.mName);
+            nlSNPrintf(attributePath, sizeof(attributePath), "fe/sidekick_images/attributes_%s_%s", sidekick.mName, GetUICaptainName(captain));
         mAttributeImages[0][i]->SetImageInstance(attributeImage);
         mAttributeImages[0][i]->QueueLoad(attributePath, false);
         mAttributesLoaded[0][i] = false;
@@ -1387,9 +1388,9 @@ void ChooseSidekicksSceneV2::LoadSidekickImages(int firstCaptain, int secondCapt
             TLImageInstance* image = FEFinder<TLImageInstance, 2>::Find(presentation, "art", "layer", positionName);
             char positionPath[64];
             if (secondAlt)
-                nlSNPrintf(positionPath, sizeof(positionPath), "fe/sidekick_images/position_%s_%s_alt", sidekick.mName, captain.mName);
+                nlSNPrintf(positionPath, sizeof(positionPath), "fe/sidekick_images/position_%s_%s_alt", sidekick.mName, GetUICaptainName(captain));
             else
-                nlSNPrintf(positionPath, sizeof(positionPath), "fe/sidekick_images/position_%s_%s", sidekick.mName, captain.mName);
+                nlSNPrintf(positionPath, sizeof(positionPath), "fe/sidekick_images/position_%s_%s", sidekick.mName, GetUICaptainName(captain));
             mPositionImages[1][i]->SetImageInstance(image);
             mPositionImages[1][i]->QueueLoad(positionPath, false);
             mPositionsLoaded[1][i] = false;
@@ -1400,9 +1401,9 @@ void ChooseSidekicksSceneV2::LoadSidekickImages(int firstCaptain, int secondCapt
             TLImageInstance* attributeImage = FEFinder<TLImageInstance, 2>::Find(secondPda, sidekick.mName, attributeName);
             char attributePath[64];
             if (secondAlt)
-                nlSNPrintf(attributePath, sizeof(attributePath), "fe/sidekick_images/attributes_%s_%s_alt", sidekick.mName, captain.mName);
+                nlSNPrintf(attributePath, sizeof(attributePath), "fe/sidekick_images/attributes_%s_%s_alt", sidekick.mName, GetUICaptainName(captain));
             else
-                nlSNPrintf(attributePath, sizeof(attributePath), "fe/sidekick_images/attributes_%s_%s", sidekick.mName, captain.mName);
+                nlSNPrintf(attributePath, sizeof(attributePath), "fe/sidekick_images/attributes_%s_%s", sidekick.mName, GetUICaptainName(captain));
             mAttributeImages[1][i]->SetImageInstance(attributeImage);
             mAttributeImages[1][i]->QueueLoad(attributePath, false);
             mAttributesLoaded[1][i] = false;

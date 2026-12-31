@@ -1,3 +1,4 @@
+#include <revolution/os/OSError_fwd.h>
 #include "Game/NetworkMessageRegistry.h"
 #include "Game/DetInput.h"
 #include "Game/AI/TeamPlayMachine.h"
@@ -43,6 +44,12 @@
 #include "Game/Physics/PhysicsPatch.h"
 #include "Game/Player.h"
 #include "Game/Render/ShootToScoreArrow.h"
+#include "Game/Render/ShootToScoreMeter.h"
+void TickSonicStreams(float dt);
+void ApplySonicHits(cFielder*, unsigned int);
+static cFielder* sDischargeShooter;
+static unsigned int sDischargeHits;
+static float sDischargeDelay;
 #include "Game/Render/NPCManager.h"
 #include "Game/Render/PeachPhoto.h"
 #include "Game/Render/ElectricFence.h"
@@ -84,7 +91,6 @@
 
 static cFielder* sSonicMegaStrikeShooter = 0;
 static unsigned int sSonicMegaStrikePendingHits = 0;
-static unsigned int sSonicMegaStrikeCaughtCrystals = 0;
 static bool sSonicMegaStrikeResultReady = false;
 static cFielder* sSonicPowerStrikeShooter = 0;
 
@@ -95,7 +101,7 @@ bool ArmSonicPowerStrike(cFielder* pShooter)
     {
         return false;
     }
-    // Clear a completed ouriço pointer/result left over from an earlier use so
+    // Clear a completed Sonic pointer/result left over from an earlier use so
     // this meter's native handoff can be identified without a stale match.
     if (g_pGame != 0 && !g_pGame->mbCaptainShotToScoreOn)
     {
@@ -103,7 +109,6 @@ bool ArmSonicPowerStrike(cFielder* pShooter)
             g_pGame->mpMegaStrikeShooter = 0;
         sSonicMegaStrikeShooter = 0;
         sSonicMegaStrikePendingHits = 0;
-        sSonicMegaStrikeCaughtCrystals = 0;
         sSonicMegaStrikeResultReady = false;
     }
     sSonicPowerStrikeShooter = pShooter;
@@ -422,6 +427,7 @@ cGame::cGame(void* terrainIndex, int weatherType, bool startCrowdRiot)
     : mReceivedMegaStrikeMeter((bool*)mReceivedMegaStrikeMeterStorage, 100)
     , mPendingMegaStrikeMeter((bool*)mPendingMegaStrikeMeterStorage, 16)
 {
+    sDischargeShooter = 0;
     mpTerrain = 0;
     mpWeatherManager = 0;
     mpCrowdRiot = 0;
@@ -651,7 +657,7 @@ void cGame::InitMegaStrikeGameplay()
 void cGame::CleanupMegaStrikeGameplay()
 {
     // Presentation cleanup may run before CleanGoalieAction invokes
-    // FinishMegaStrike. Keep ouriço mode armed until Finish snapshots the misses.
+    // FinishMegaStrike. Keep Sonic mode armed until Finish snapshots the misses.
     Goalie* pGoalie = mpMegaStrikeShooter->m_pTeam->GetOtherTeam()->GetGoalie();
     if (m_uMegastrikeGoals != 0)
     {
@@ -767,6 +773,7 @@ void cGame::StopGameClock()
 }
 void cGame::ResetForKickOff()
 {
+    sDischargeShooter = 0;
     ++lbl_806E2130;
     if (mbMegaStrikeCleanupPending)
     {
@@ -1475,6 +1482,18 @@ void cGame::Update(float fDeltaT)
     SendPlayerVisibility();
     UpdateCachedGameData(fDeltaT);
     UpdateShockwaves(fDeltaT);
+    TickSonicStreams(fDeltaT);
+    if (sDischargeShooter && IsGameplayOrOvertime() && !mbCaptainShotToScoreOn
+        && (!GetPresentation() || !DuringMegaStrikeEndPresentation(GetPresentation())))
+    {
+        sDischargeDelay -= fDeltaT;
+        if (sDischargeDelay <= 0.0f)
+        {
+            cFielder* shooter = sDischargeShooter;
+            sDischargeShooter = 0;
+            ApplySonicHits(shooter, sDischargeHits);
+        }
+    }
 
     // Retail calls this here and drops the result.
     IsNetworkOrRecordedGame();
@@ -2232,7 +2251,6 @@ void cGame::SetMegaStrikeShotResult(int shotIndex, bool scored)
 {
     if (!scored && IsSonicPowerStrike(mpMegaStrikeShooter))
     {
-        ++sSonicMegaStrikeCaughtCrystals;
         NotifySonicCrystalCaught();
     }
     if (scored)
@@ -2258,21 +2276,20 @@ bool ConsumeSonicMegaStrikeResult(cFielder* pShooter, unsigned int* pHits)
     return true;
 }
 
-// Publish the non-goal result before any of the native presentation paths can
-// bypass FinishMegaStrike. This lets ouriço leave the meter phase regardless of
-// whether the goalie was controlled by a player or the AI.
+// Save the defensive outcome before the native zero-goal presentation.
+// FinishMegaStrike publishes it once the goalie has left the minigame.
 bool PrepareSonicMegaStrikeResult(cGame* pGame)
 {
     if (pGame == 0 || !IsSonicPowerStrike(pGame->mpMegaStrikeShooter))
         return false;
 
     cFielder* pShooter = pGame->mpMegaStrikeShooter;
-    if (!sSonicMegaStrikeResultReady || sSonicMegaStrikeShooter != pShooter)
+    if (sSonicMegaStrikeShooter != pShooter)
     {
         sSonicMegaStrikeShooter = pShooter;
-        sSonicMegaStrikePendingHits = sSonicMegaStrikeCaughtCrystals;
-        sSonicMegaStrikeCaughtCrystals = 0;
-        sSonicMegaStrikeResultReady = true;
+        sSonicMegaStrikePendingHits = pGame->m_uMegastrikeGoals;
+        OSReport("[V33] Sonic saves complete shots=%u passed=%u\n",
+            pGame->m_uMegastrikeNumShots, sSonicMegaStrikePendingHits);
     }
     pGame->m_uMegastrikeGoals = 0;
     pGame->m_uMegastrikeResults = 0;
@@ -2298,7 +2315,12 @@ void FinishMegaStrike(cGame* pGame)
     if (bSonicSuperStrike)
     {
         PrepareSonicMegaStrikeResult(pGame);
-        // A ouriço MegaStrike uses the native end event for presentation, but never scores.
+        sDischargeShooter = sSonicMegaStrikeShooter;
+        sDischargeHits = sSonicMegaStrikePendingHits;
+        sDischargeDelay = 0.35f;
+        sSonicMegaStrikeResultReady = true;
+        OSReport("[V33] Sonic goalie cleanup complete\n");
+        // A Sonic MegaStrike uses the native end event for presentation, but never scores.
         SetSonicMegaStrikeVisuals(false);
         ClearSonicPowerStrike(pGame->mpMegaStrikeShooter);
     }
@@ -2307,7 +2329,7 @@ void FinishMegaStrike(cGame* pGame)
     data.defendingSide = pGame->m_nMegastrikeDefendingTeam;
     data.goals = bSonicSuperStrike ? 0 : pGame->m_uMegastrikeGoals;
     // The result presentation iterates this count to reach its cleanup callback.
-    // ouriço's attack has crystal attempts but never scored goals.
+    // Sonic's attack has crystal attempts but never scored goals.
     data.attempts = pGame->m_uMegastrikeNumShots;
     data.unknown_08 = bSonicSuperStrike ? 0 : pGame->m_uMegastrikeResults;
     data.pPlayer = pCaptain;
@@ -2367,11 +2389,25 @@ void FinishMegaStrike(cGame* pGame)
 
     g_pGame->SetMegaStrikeGameplay(false, 0, 0);
     g_pGame->mEventQueue.mMegaStrikeEndEvent.Deliver(&data);
+    if (bSonicSuperStrike)
+    {
+        ShootToScoreMeter::instance.TurnOffMeter();
+        WorldDarkening::Instance().Reset();
+        if (GetPresentation() && BasicStadium::GetCurrentStadium())
+            RestoreWorldRendering(GetPresentation());
+    }
     g_pBall->m_uGoalType = GOAL_UNCLASSIFIED;
     SetPlayerAudioController(0);
 }
 void cGame::ResumeAfterPresentation()
 {
+    if ((sDischargeShooter || (mbCaptainShotToScoreOn && IsSonicPowerStrike(mpMegaStrikeShooter)))
+        && GetPresentation() && DuringMegaStrikeEndPresentation(GetPresentation()))
+    {
+        GameplayCamera* camera = cCameraManager::GetCamera<GameplayCamera>(eCameraType_Gameplay);
+        if (camera) camera->SetForceNeutralAndNearZoom(false);
+        OSReport("[V33] MegaStrike returning to gameplay and HUD\n");
+    }
     if (GetAudioPauseDepth() > 1)
     {
         ResumeAllAudio();

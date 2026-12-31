@@ -1457,12 +1457,28 @@ void EmitTackleImpact(cPlayer* pCharacter)
 }
 
 // Brief particle streams using the existing electric effect group.
+// Tag only the temporary streams, never a character's normal electrocution.
+static float sStreamLife;
+static unsigned char sStreamOwner;
+void TickSonicStreams(float dt)
+{
+    if (sStreamLife <= 0.0f) return;
+    sStreamLife -= dt;
+    if (sStreamLife <= 0.0f)
+    {
+        EffectsGroup* group = EmissionManager::Instance()->GetEffectsGroup("electrocution");
+        if (group) EmissionManager::Instance()->Kill((unsigned long)&sStreamOwner, group);
+    }
+}
+
 static void EmitSonicStream(const nlVector3& start, const nlVector3& velocity)
 {
     EffectsGroup* group = EmissionManager::Instance()->GetEffectsGroup("electrocution");
     if (group == 0) return;
     EmissionController* controller = EmissionManager::Instance()->Create(group, 3, true, 0);
     if (controller == 0) return;
+    controller->m_uUserData = (unsigned long)&sStreamOwner;
+    sStreamLife = 0.40f;
     controller->SetPosition(start);
     controller->SetVelocity(velocity);
 }
@@ -1473,7 +1489,7 @@ void EmitSonicCharge(cFielder* pFielder)
     nlVector3 center = pFielder->GetJointPosition(pFielder->m_nHeadJointIndex);
     const float dx[4] = { 0.8f, -0.8f, 0.0f, 0.0f };
     const float dy[4] = { 0.0f, 0.0f, 0.8f, -0.8f };
-    // Short inward streams start above and around ouriço, then fall into him.
+    // Short inward streams start above and around Sonic, then fall into him.
     for (int i = 0; i < 4; ++i)
     {
         nlVector3 start = center;
@@ -1488,7 +1504,7 @@ void EmitSonicCharge(cFielder* pFielder)
 void EmitSonicDischarge(cFielder* pFielder)
 {
     if (pFielder == 0) return;
-    // One compact electrical burst around ouriço, with no attached emitter.
+    // One compact electrical burst around Sonic, with no attached emitter.
     nlVector3 center = pFielder->GetJointPosition(pFielder->m_nHeadJointIndex);
     const float dx[8] = { 1.0f, 0.7071f, 0.0f, -0.7071f, -1.0f, -0.7071f, 0.0f, 0.7071f };
     const float dy[8] = { 0.0f, 0.7071f, 1.0f, 0.7071f, 0.0f, -0.7071f, -1.0f, -0.7071f };
@@ -1510,7 +1526,7 @@ void EmitSonicHit(cFielder* source, cFielder* target)
     // that stage-specific bundle.
     EmitSonicStream(position, v3Zero);
     // Crystal Canyon already uses this one-shot group for the visible strike
-    // at each player. Reuse it here so each ouriço hit reads as a zap before
+    // at each player. Reuse it here so each Sonic hit reads as a zap before
     // the existing player-explode/shatter cleanup runs.
     EffectsGroup* zap = EmissionManager::Instance()->GetEffectsGroup(
         "crystal_canyon_zap");

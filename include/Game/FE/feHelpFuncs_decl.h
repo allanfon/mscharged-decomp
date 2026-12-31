@@ -8,7 +8,7 @@ class TLTextInstance;
 class TLSlide;
 class FETextureResource;
 FETextureResource* GetSonicPortraitResource(bool profile = false);
-void SetSonicNameInSlide(TLSlide* slide);
+void SetSharedCaptainName(TLSlide* slide, eTeamID captain);
 class TLComponentInstance;
 class FEPointerButton;
 class FEModelHandle;

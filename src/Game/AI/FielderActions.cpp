@@ -2995,7 +2995,7 @@ void cFielder::InitActionMegaStrikeMeter(bool bParam)
 
     m_nMegaStrikeResultState = MEGA_RESULT_NONE;
 
-    // Only the explicitly armed ouriço power may bypass the end-game/near-goal redirect.
+    // Only the explicitly armed Sonic power may bypass the end-game/near-goal redirect.
     // Ball possession remains mandatory for every MegaStrike meter.
     bool bSonicPowerStrike = IsSonicPowerStrike(this);
     if (m_pBall == 0)

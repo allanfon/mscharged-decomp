@@ -68,7 +68,6 @@
 #include "Game/SharedStaticStorage.h"
 #include "Game/Audio/RegistryPools.h"
 
-extern "C" void CleanupMegaStrike(Goalie* pGoalie);
 
 static const nlVector3 v3Zero = { 0.0f, 0.0f, 0.0f };
 static int gOffplayDejected[5] = { 0x99, 0x9A, 0x9B, 0x9C, 0x9D };
@@ -1619,9 +1618,12 @@ void Goalie::ActionMegaStrike(float deltaTime)
             gfMegaReadyTimeRemaining = gfMegaReadyTimeout;
         mnSubstate = 1;
         char effectName[100];
+        if (!mpShooter || !mpShooter->m_pCharacterInfo) break;
         nlSNPrintf(effectName, sizeof(effectName), "%s_mega_bg", mpShooter->m_pCharacterInfo->mName);
         EffectsGroup* group = EmissionManager::Instance()->GetEffectsGroup(effectName);
+        if (!group) break;
         EmissionController* effect = EmissionManager::Instance()->Create(group, 3, true, 0);
+        if (!effect) break;
         effect->m_uUserData = (u32)this;
         nlVector3 position;
         nlVec3Set(position, 0.0f, 0.0f, gfMegaBallSpawnHeight);
@@ -1949,19 +1951,10 @@ void Goalie::ActionMegaStrike(float deltaTime)
         mfWaitTime -= deltaTime;
         if (mfWaitTime <= 0.0f)
         {
+            // A nonzero goal count would keep every other fielder frozen.
+            const bool bSonicPowerStrike = IsSonicPowerStrike(g_pGame->mpMegaStrikeShooter);
+            if (bSonicPowerStrike) PrepareSonicMegaStrikeResult(g_pGame);
             UnFreezeEveryoneButCaptain(0);
-            bool bSonicPowerStrike = IsSonicPowerStrike(g_pGame->mpMegaStrikeShooter);
-            if (bSonicPowerStrike)
-            {
-                PrepareSonicMegaStrikeResult(g_pGame);
-                mnSubstate = 0;
-                // Restore the goalkeeper to its normal ball-owning action before
-                // the common MegaStrike cleanup restores presentation and clock.
-                g_pGame->CleanupMegaStrikeGameplay();
-                CleanupMegaStrike(this);
-                muMegaAnimState = 0;
-                return;
-            }
             MegaStrikeEndData data;
             data.defendingSide = m_pTeam->m_nSide;
             data.goals = bSonicPowerStrike ? 0 : g_pGame->m_uMegastrikeGoals;
@@ -6782,11 +6775,10 @@ void Goalie::InitActionMegaStrike(float numBalls, float accuracy)
     }
 
     CleanupStun();
-    if (!bSonicVisual)
-    {
-        ChooseSwatAnim(1);
-        m_pTeam->GetOtherTeam()->GetGoalie()->InitActionMegaStrikeWait();
-    }
+    if (bSonicVisual)
+        mpShooter = g_pGame->mpMegaStrikeShooter;
+    ChooseSwatAnim(1);
+    m_pTeam->GetOtherTeam()->GetGoalie()->InitActionMegaStrikeWait();
 
     g_pGame->SetMegaStrikeGameplay(true, m_pTeam->m_nSide, nlMax((int)numBalls, 2));
     g_pGame->m_uMegastrikeResults = 0;
@@ -6795,21 +6787,9 @@ void Goalie::InitActionMegaStrike(float numBalls, float accuracy)
     if (!mbMegaUserSave)
     {
         SimulateMegaStrikeResults(mfMegaAccuracy);
-        UnFreezeEveryoneButCaptain(0);
         if (bSonicVisual)
-        {
-            // ouriço's crystal minigame is the end of the defensive sequence.
-            // Do not enter the stock MegastrikeEnd NIS: it is a goal replay
-            // and can leave this non-scoring special waiting for callbacks.
             PrepareSonicMegaStrikeResult(g_pGame);
-            mnSubstate = 0;
-            // Restore the goalkeeper to its normal ball-owning action before
-            // the common MegaStrike cleanup restores presentation and clock.
-            g_pGame->CleanupMegaStrikeGameplay();
-            CleanupMegaStrike(this);
-            muMegaAnimState = 0;
-            return;
-        }
+        UnFreezeEveryoneButCaptain(0);
         MegaStrikeEndData data;
         data.defendingSide = m_pTeam->m_nSide;
         data.goals = bSonicVisual ? 0 : g_pGame->m_uMegastrikeGoals;

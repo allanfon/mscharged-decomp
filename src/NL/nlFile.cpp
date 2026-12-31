@@ -1,6 +1,9 @@
 #include "NL/nlFile.h"
 
 #include "NL/InflateStream.h"
+#include "NL/nlDebug.h"
+#include <revolution/os/OSError_fwd.h>
+extern "C" void OSPanic(const char*, int, const char*, ...);
 #include "NL/MemAlloc.h"
 #include "NL/nlCompressedFile.h"
 #include "NL/nlFileGC.h"
@@ -228,7 +231,7 @@ struct CompressedFileLoad
         , readCount(0)
         , fullChunkCount(0)
         , finalChunkSize(0)
-        , inflateState(compressedSize, 0, 0)
+        , inflateState(compressedSize - 4, 0, 0)
     {
         if (readBuffer0 != 0)
         {
@@ -242,7 +245,8 @@ struct CompressedFileLoad
             readBuffers[1] = (unsigned char*)readBuffers[0] + this->chunkSize;
             ownsReadBuffers = true;
         }
-        inflateState.Initialize();
+        initialized = inflateState.Initialize();
+        failed = !initialized;
     }
 
     void QueueNextRead(nlFile* file)
@@ -275,7 +279,9 @@ struct CompressedFileLoad
     unsigned int chunkSize;
     void* readBuffers[2];
     bool ownsReadBuffers;
-    unsigned char padding[3];
+    bool initialized;
+    bool failed;
+    unsigned char padding;
     int nextRead;
     int completedReads;
     int readCount;
@@ -332,12 +338,29 @@ void OnCompressedFileDataRead(nlFile* file, void* buffer, unsigned int size, uns
     CompressedFileLoad* state = (CompressedFileLoad*)userParam;
 
     ++state->completedReads;
-    state->inflateState.Process(buffer, size);
+    // Drain queued reads even on failure. Never feed a failed stream again.
+    if (!state->failed && (!state->output || !state->uncompressedSize
+        || !state->inflateState.Process(buffer, size)))
+        state->failed = true;
     state->QueueNextRead(file);
 
     if (state->completedReads == state->readCount)
     {
-        state->inflateState.Finish();
+        InflateStream& stream = state->inflateState;
+        unsigned int written = state->initialized ? stream.state.total_out : 0;
+        bool valid = !state->failed && stream.complete && !stream.sourceRemaining
+            && written == state->uncompressedSize;
+        if (state->initialized && stream.Finish() != Z_OK)
+            valid = false;
+        if (!valid)
+        {
+            OSReport("[V30] inflate failed compressed=%u written=%u expected=%u\n",
+                state->compressedSize, written, state->uncompressedSize);
+            nlBreak();
+            // Consumers require a valid asset and cannot accept a partial buffer.
+            OSPanic(__FILE__, __LINE__, "V30: invalid compressed asset");
+            return;
+        }
         state->callback(state->output, state->uncompressedSize, state->userData);
         delete state->file;
 

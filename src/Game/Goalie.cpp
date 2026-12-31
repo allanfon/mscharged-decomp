@@ -3724,12 +3724,14 @@ extern "C" void CleanupMegaStrike(Goalie* pGoalie)
     pGoalie->m_fOpacity = 1.0f;
     pGoalie->SetPosition(pGoalie->mv3NavTarget);
 
-    char effectName[100];
-    nlSNPrintf(effectName, sizeof(effectName), "%s_mega_bg",
-        pGoalie->mpShooter->m_pCharacterInfo->mName);
-    EffectsGroup* pEffectsGroup
-        = EmissionManager::Instance()->GetEffectsGroup(effectName);
-    EmissionManager::Instance()->Kill(pEffectsGroup);
+    if (pGoalie->mpShooter && pGoalie->mpShooter->m_pCharacterInfo)
+    {
+        char effectName[100];
+        nlSNPrintf(effectName, sizeof(effectName), "%s_mega_bg",
+            pGoalie->mpShooter->m_pCharacterInfo->mName);
+        EffectsGroup* group = EmissionManager::Instance()->GetEffectsGroup(effectName);
+        if (group) EmissionManager::Instance()->Kill(group);
+    }
 
     if (BasicStadium::GetCurrentStadium() != 0)
     {

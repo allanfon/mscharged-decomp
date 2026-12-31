@@ -529,7 +529,7 @@ bool CharacterLoader::FinalizeLoadingCharacterModel(int nModel)
     unsigned long numModels = 0;
     glModel* pModel = glEndLoadModel(mModelData[nModel],
         mModelSize[nModel], &numModels, glGetCurrentResourcePool());
-    // Keep the ouriço materials matte without changing other characters.
+    // Keep the Sonic materials matte without changing other characters.
     if (mCurrent->cc == SONIC && nModel == CHAR_MODEL_NORMAL)
     {
         const unsigned long specular = nlStringLowerHash("specularAmount");
@@ -788,7 +788,7 @@ bool CharacterLoader::StartLoadingSidekickSwapTexture()
     eCharacterClass captaincc = mCaptain[pEntry->nTeamID];
     eCharacterClass cc = pEntry->cc;
     const char* szName = GetCharacterInfo(cc).mName;
-    szCaptainName = (captaincc == 32) ? "sonic" : GetCharacterInfo(captaincc).mName; // MOD: uniformes dos sidekicks do ouriço
+    szCaptainName = (captaincc == 32) ? "sonic" : GetCharacterInfo(captaincc).mName; // MOD: uniformes dos sidekicks do Sonic
     const char* szTexName;
     if (cc == 13)
     {
@@ -877,7 +877,7 @@ bool CharacterLoader::FinalizeLoadingSidekickSwapTexture()
 
     pChar = g_pCharacters[mCurrent->nCharIdx];
     szName = GetCharacterInfo(cc).mName;
-    szCaptainName = (captaincc == 32) ? "sonic" : GetCharacterInfo(captaincc).mName; // MOD: uniformes dos sidekicks do ouriço
+    szCaptainName = (captaincc == 32) ? "sonic" : GetCharacterInfo(captaincc).mName; // MOD: uniformes dos sidekicks do Sonic
     if (cc == 13)
     {
         szTexName = "hammer";

@@ -86,28 +86,34 @@ FETextureResource* GetSonicPortraitResource(bool profile)
     return &resource;
 }
 
-static void SetSonicNameInInstances(TLInstance* last)
+static void SetSharedCaptainNameInInstances(TLInstance* last, eTeamID captain)
 {
     if (last == 0) return;
     TLInstance* current = last->m_next;
     for (;;)
     {
         if (current->m_type == TLAT_TEXT)
-            static_cast<TLTextInstance*>(current)->SetString((const unsigned short*)L"SONIC");
+        {
+            TLTextInstance* text = static_cast<TLTextInstance*>(current);
+            if (captain == TEAM_SONIC)
+                text->SetString((const unsigned short*)L"SONIC");
+            else
+                text->SetStringId(GetLOCCharacterName(captain));
+        }
         if (current->m_type == TLAT_COMPONENT)
         {
             TLSlide* slide = static_cast<TLComponentInstance*>(current)->GetActiveSlide();
-            if (slide != 0) SetSonicNameInInstances(slide->pChildren);
+            if (slide != 0) SetSharedCaptainNameInInstances(slide->pChildren, captain);
         }
-        SetSonicNameInInstances(current->pChildren);
+        SetSharedCaptainNameInInstances(current->pChildren, captain);
         if (current == last) break;
         current = current->m_next;
     }
 }
 
-void SetSonicNameInSlide(TLSlide* slide)
+void SetSharedCaptainName(TLSlide* slide, eTeamID captain)
 {
-    if (slide != 0) SetSonicNameInInstances(slide->pChildren);
+    if (slide != 0) SetSharedCaptainNameInInstances(slide->pChildren, captain);
 }
 
 const char* GetLOCCharacterName(eTeamID teamid)

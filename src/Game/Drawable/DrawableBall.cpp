@@ -133,7 +133,7 @@ void DrawableBall::Render() const
             trail->m_uObjectFlags &= ~1;
         }
 
-        // ouriço's MegaStrike targets are represented by the crystal HUD/pointer;
+        // Sonic's MegaStrike targets are represented by the crystal HUD/pointer;
         // keep the native trail state for catch/result logic but hide its 3D ball.
         bool bDrawTrail = mTrail[i].visible
             && !IsSonicPowerStrike(g_pGame->mpMegaStrikeShooter);

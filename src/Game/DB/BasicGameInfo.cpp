@@ -170,7 +170,7 @@ int GetCharacterIndexFromSidekick(int sidekick)
 
 int GetCharacterIndexFromName(const char* name)
 {
-    // ouriço shares Mario's resource template but has a separate character ID.
+    // Sonic shares Mario's resource template but has a separate character ID.
     if (nlStrICmp(name, "sonic") == 0) {
         return 32;
     }
@@ -269,7 +269,7 @@ bool CaptainsNeedAlternateColour(int captain, int opponentCaptain)
 
 const char* GetUICaptainName(const CharacterInfo& info)
 {
-    // A interface nao tem imagens/slides do ouriço: usa os do Mario.
+    // A interface nao tem imagens/slides do Sonic: usa os do Mario.
     if (info.mCaptainId == TEAM_SONIC) {
         return "mario";
     }

@@ -7,7 +7,7 @@
 
 inline const unsigned short* nlLocalization::GetString(const char* string) const
 {
-    // ouriço has no entry in the original localization files.
+    // Sonic has no entry in the original localization files.
     static const unsigned short sonic[] = { 'S', 'O', 'N', 'I', 'C', 0 };
     if (nlStrICmp(string, "NAME_SONIC") == 0)
         return sonic;

@@ -270,10 +270,12 @@ void MatchLoadingScene::SceneCreated()
 
     TLComponentInstance* homeName = FEFinder<TLComponentInstance, TLAT_COMPONENT>::FindOrDefault(pres, "Layer", "HOME NAMES");
     TLComponentInstance* awayName = FEFinder<TLComponentInstance, TLAT_COMPONENT>::FindOrDefault(pres, "Layer", "AWAY NAMES");
-    homeName->SetActiveSlide(homeCharacter.GetName(), true, false);
-    awayName->SetActiveSlide(awayCharacter.GetName(), true, false);
-    if (homeTeam == TEAM_SONIC) SetSonicNameInSlide(homeName->GetActiveSlide());
-    if (awayTeam == TEAM_SONIC) SetSonicNameInSlide(awayName->GetActiveSlide());
+    homeName->SetActiveSlide(homeTeam == TEAM_SONIC ? "mario" : homeCharacter.GetName(), true, false);
+    awayName->SetActiveSlide(awayTeam == TEAM_SONIC ? "mario" : awayCharacter.GetName(), true, false);
+    if (homeTeam == TEAM_SONIC || homeTeam == TEAM_MARIO)
+        SetSharedCaptainName(homeName->GetActiveSlide(), (eTeamID)homeTeam);
+    if (awayTeam == TEAM_SONIC || awayTeam == TEAM_MARIO)
+        SetSharedCaptainName(awayName->GetActiveSlide(), (eTeamID)awayTeam);
 
     mTextInstances[0] = FEFinder<TLTextInstance, TLAT_TEXT>::FindOrDefault(pres, "Layer", "TOP TEXT");
     mTextInstances[1] = FEFinder<TLTextInstance, TLAT_TEXT>::FindOrDefault(pres, "Layer", "BOTTOM TEXT");
@@ -458,7 +460,8 @@ void MatchLoadingScene::SetTeamLogo(int side, CharacterInfo character)
         return;
     if (character.mCaptainId == TEAM_SONIC)
     {
-        FETextureResource* portrait = GetSonicPortraitResource();
+        FETextureResource* portrait = GetSonicPortraitResource(true);
+        if (!portrait) portrait = GetSonicPortraitResource();
         if (portrait != 0) image->SetTextureResource(portrait);
         return;
     }

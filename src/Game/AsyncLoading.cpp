@@ -1,4 +1,5 @@
 #include "revolution/types.h"
+#include <revolution/os/OSError_fwd.h>
 #include "NL/nlDLListContainer.inl"
 #include "Game/Font/FontLoading.h"
 #include "Game/MiiManager.h"
@@ -1644,6 +1645,8 @@ void DestroyFrontEndState(AsyncLoadingManager* manager)
     FEMusic::StopStream();
     FlushAudio(g_pAudioSystem, true, true);
     u32 startTick = OSGetTick();
+    bool slowAudio = false;
+    bool reportedTimeout = false;
     while (!g_pAudioSystem->IsIdle())
     {
         FlushAudio(g_pAudioSystem, true, true);
@@ -1651,8 +1654,15 @@ void DestroyFrontEndState(AsyncLoadingManager* manager)
         nlServiceFileSystem();
         OSYieldThread();
 
-        if (OSTicksToMilliseconds(OSGetTick() - startTick) > 400)
+        u32 elapsed = OSTicksToMilliseconds(OSGetTick() - startTick);
+        if (!slowAudio && elapsed > 400)
         {
+            slowAudio = true;
+            OSReport("[V30] slow audio drain line=%d ms=%u\n", __LINE__, elapsed);
+        }
+        if (!reportedTimeout && elapsed > 2000 && !g_pAudioSystem->IsIdle())
+        {
+            reportedTimeout = true;
             PrintAudioSystem(g_pAudioSystem);
             nlBreak();
         }
@@ -2010,6 +2020,8 @@ void DestroyGameState(AsyncLoadingManager* manager)
 
     FlushAudio(g_pAudioSystem, true, true);
     u32 startTick = OSGetTick();
+    bool slowAudio = false;
+    bool reportedTimeout = false;
     while (!g_pAudioSystem->IsIdle())
     {
         FlushAudio(g_pAudioSystem, true, true);
@@ -2017,8 +2029,15 @@ void DestroyGameState(AsyncLoadingManager* manager)
         nlServiceFileSystem();
         OSYieldThread();
 
-        if (OSTicksToMilliseconds(OSGetTick() - startTick) > 400)
+        u32 elapsed = OSTicksToMilliseconds(OSGetTick() - startTick);
+        if (!slowAudio && elapsed > 400)
         {
+            slowAudio = true;
+            OSReport("[V30] slow audio drain line=%d ms=%u\n", __LINE__, elapsed);
+        }
+        if (!reportedTimeout && elapsed > 2000 && !g_pAudioSystem->IsIdle())
+        {
+            reportedTimeout = true;
             PrintAudioSystem(g_pAudioSystem);
             nlBreak();
         }

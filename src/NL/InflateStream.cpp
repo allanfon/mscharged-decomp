@@ -37,10 +37,7 @@ bool InflateStream::Process(void* input, unsigned int size)
         size = sourceRemaining;
     state.avail_in = size;
     if (size == 0)
-    {
-        complete = true;
-        return true;
-    }
+        return complete;
 
     state.next_in = (Bytef*)input;
     sourceRemaining -= size;
@@ -66,7 +63,6 @@ bool InflateStream::Process(void* input, unsigned int size)
         case Z_NEED_DICT:
         case Z_DATA_ERROR:
         case Z_MEM_ERROR:
-            inflateEnd(&state);
             return false;
         }
 
@@ -76,7 +72,7 @@ bool InflateStream::Process(void* input, unsigned int size)
             output = (Bytef*)output + (outputCapacity - state.avail_out);
         if (outputSize != 0 && state.total_out > outputSize)
             return false;
-    } while (state.avail_out == 0);
+    } while (ret != Z_STREAM_END && state.avail_out == 0);
 
     if (state.avail_in != 0)
         return false;

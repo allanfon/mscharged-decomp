@@ -526,7 +526,7 @@ static tCharacterTemplateInfo g_aCharacterTemplateInfo[20] = {
     },
 };
 
-// MOD: ficha do ouriço (13o capitao)
+// MOD: ficha do Sonic (13o capitao)
 static tCharacterTemplateInfo g_SonicTemplateInfo = {
         SONIC,
         "art/characters/sonic/sonic.rlg",

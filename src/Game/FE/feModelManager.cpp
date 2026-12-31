@@ -64,7 +64,7 @@ static FEImpostorDimensions sFEImpostorDimensions[12] = {
     { -0.5f, 3.0f, 3.0f, 384, 256 },
 };
 
-// MOD: classes alem de 11 (por exemplo o ouriço, cc = 32) usam as dimensoes do Mario
+// MOD: classes alem de 11 (por exemplo o Sonic, cc = 32) usam as dimensoes do Mario
 static inline int FEImpostorIndex(int cc)
 {
     return cc >= 12 ? 0 : cc;
@@ -521,7 +521,7 @@ void FEImpostorModel::Update(float dt)
             position = mPosition;
             position.z += sFEImpostorDimensions[FEImpostorIndex(mModelData->cc)].mOffsetZ;
         }
-        // ouriço's model origin sits lower in the selection hologram.
+        // Sonic's model origin sits lower in the selection hologram.
         if (mModelData->cc == SONIC)
             position.z += 1.0f;
         Impostor* impostor = mImpostors[i];

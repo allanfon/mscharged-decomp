@@ -369,9 +369,10 @@ void FECharacterPDAComponent::SetCaptainInfo(int captain, int, unsigned long fla
     }
     TLComponentInstance* names = FEFinder<TLComponentInstance, 4>::FindOrDefault(mCaptainAttributes->GetActiveSlide(), "attributes_captains", "names");
     names->SetActiveSlide(GetTeamName((eTeamID)captain), false, false);
+    if (captain == TEAM_SONIC || captain == TEAM_MARIO)
+        SetSharedCaptainName(names->GetActiveSlide(), (eTeamID)captain);
     if (captain == TEAM_SONIC)
     {
-        SetSonicNameInSlide(names->GetActiveSlide());
         TLComponentInstance* portrait = FEFinder<TLComponentInstance, 4>::FindOrDefault(
             mCaptainAttributes->GetActiveSlide(), "attributes_captains", "captains_pda");
         if (portrait != 0)
